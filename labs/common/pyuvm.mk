@@ -160,8 +160,12 @@ TEST_MODULES_CSV = $(subst $(space),$(comma),$(strip $(TEST_MODULES)))
 # its own folder and leaves run.log, results.xml, exit_status, seconds and cmd
 # there. This is the only place a simulation is started; the graders call it
 # through `make _run`. It starts the simulator directly, with the environment
-# cocotb's makefiles would give it, which saves their 1.5 to 2 s a run. A run
-# longer than RUN_TIMEOUT seconds is stopped (exit status 124).
+# cocotb's makefiles would give it, which saves their 1.5 to 2 s a run. From
+# cocotb 2.1 that includes GPI_USERS (libpython, then cocotb's Python entry
+# point), which the build writes into sim.env when cocotb has the setting;
+# without it the simulator stops at once with "No GPI_USERS specified,
+# exiting...". A run longer than RUN_TIMEOUT seconds is stopped (exit status
+# 124).
 define run_sim
 mkdir -p $(1) && cd $(1) && rm -f run.log results.xml exit_status seconds cmd waves.vcd waves.fst && \
 . $(SIM_ENV) && \
@@ -215,7 +219,10 @@ $(SIM): $(STAMP) $(BUILD_DEPS) $(SRC_DEPS)
 	if [ $$rc -ne 0 ] || [ ! -x $(SIM) ]; then \
 	  echo "$(RULE)"; echo " BUILD FAILED after $$secs s. The last 30 lines of $(BUILD_LOG):"; \
 	  echo "$(RULE)"; tail -n 30 $(BUILD_LOG); rm -f $(SIM); exit 1; fi; \
-	printf 'LIBPYTHON_LOC=%q\nexport LIBPYTHON_LOC\n' "$$($(SYSTEM_PY) -m cocotb_tools.config --libpython)" > $(SIM_ENV); \
+	lp=$$($(SYSTEM_PY) -m cocotb_tools.config --libpython); \
+	ep=$$($(SYSTEM_PY) -m cocotb_tools.config --pygpi-entry-point 2>/dev/null); \
+	printf 'LIBPYTHON_LOC=%q\nexport LIBPYTHON_LOC\n' "$$lp" > $(SIM_ENV); \
+	if [ -n "$$ep" ]; then printf 'GPI_USERS=%q\nexport GPI_USERS\n' "$$lp;$$ep" >> $(SIM_ENV); fi; \
 	echo "$(RULE)"; \
 	echo " built $(SIM) in $$secs s ($$(du -sh $(SIM_BUILD) | cut -f1) in $(SIM_BUILD))"; \
 	echo " ccache: $$(ccache -s 2>/dev/null | grep -m2 -E '^ *(Hits|Misses):' | tr -s ' ' | paste -sd ' ')"; \

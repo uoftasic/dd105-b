@@ -102,11 +102,15 @@ the test there.
 
 ## Logged errors and BaseTest
 
-Nothing in pyuvm turns a logged error into a failing test. pyuvm reports through Python's
-`logging`, and every component's logger has `propagate = False`, so it doesn't pass its records on
-to any logger that would count them. `self.logger.error()` prints a line and does nothing else.
-The example's `T01UvmTest` has `T01Test`'s `run_phase` line for line, in a class derived from
-pyuvm's `uvm_test` instead. With A01 switched on it logs the same error, and cocotb says it passed:
+Nothing in pyuvm turns a logged error into a failing test. pyuvm reports through Python's `logging`,
+and every component's logger has `propagate = False`, so it doesn't pass its records on to any
+logger that would count them. `self.logger.error()` prints a line and does nothing else. pyuvm 5.0.0
+also has a report server in the style of SystemVerilog UVM's, which is off unless you turn it on. It
+counts only the messages sent through `self.uvm_report`, not those from `self.logger`, and pyuvm
+itself never fails a test on that count (a `UVM_FATAL` raises `RuntimeError` at once, which does),
+so the course leaves it off. The example's `T01UvmTest` has `T01Test`'s `run_phase` line for line,
+in a class derived from pyuvm's `uvm_test` instead. With A01 switched on it logs the same error, and
+cocotb says it passed:
 
 ```text
      2.00ns ERROR    ..omponents/components_demo.py(89) [uvm_test_top]: SUB(0xC8, 0x3C) gave out=0x74 N=0 Z=0, expected out=0x8C N=1 Z=0
@@ -147,32 +151,32 @@ lines:
    0 ns  connect_phase              uvm_test_top.env.sb
    0 ns  connect_phase              uvm_test_top.env
    0 ns  connect_phase              uvm_test_top
-   0 ns  end_of_elaboration_phase   uvm_test_top
-   0 ns  end_of_elaboration_phase   uvm_test_top.env
    0 ns  end_of_elaboration_phase   uvm_test_top.env.drv
    0 ns  end_of_elaboration_phase   uvm_test_top.env.sb
-   0 ns  start_of_simulation_phase  uvm_test_top
-   0 ns  start_of_simulation_phase  uvm_test_top.env
+   0 ns  end_of_elaboration_phase   uvm_test_top.env
+   0 ns  end_of_elaboration_phase   uvm_test_top
    0 ns  start_of_simulation_phase  uvm_test_top.env.drv
    0 ns  start_of_simulation_phase  uvm_test_top.env.sb
+   0 ns  start_of_simulation_phase  uvm_test_top.env
+   0 ns  start_of_simulation_phase  uvm_test_top
    0 ns  run_phase starts           uvm_test_top.env.drv
    0 ns  run_phase starts           uvm_test_top.env.sb
    0 ns  run_phase starts           uvm_test_top.env
    0 ns  run_phase starts           uvm_test_top
   35 ns  drop_objection()           uvm_test_top
-  35 ns  extract_phase              uvm_test_top
-  35 ns  extract_phase              uvm_test_top.env
   35 ns  extract_phase              uvm_test_top.env.drv
   35 ns  extract_phase              uvm_test_top.env.sb
-  35 ns  check_phase                uvm_test_top
-  35 ns  check_phase                uvm_test_top.env
+  35 ns  extract_phase              uvm_test_top.env
+  35 ns  extract_phase              uvm_test_top
   35 ns  check_phase                uvm_test_top.env.drv
   35 ns  check_phase                uvm_test_top.env.sb
-  35 ns  report_phase               uvm_test_top
-  35 ns  report_phase               uvm_test_top.env
+  35 ns  check_phase                uvm_test_top.env
+  35 ns  check_phase                uvm_test_top
   35 ns  report_phase               uvm_test_top.env.drv
            uvm_test_top.env.drv counted 3 ticks
   35 ns  report_phase               uvm_test_top.env.sb
+  35 ns  report_phase               uvm_test_top.env
+  35 ns  report_phase               uvm_test_top
   35 ns  final_phase                uvm_test_top
 DD105-B BaseTest: 0 errors logged, no bound assertions
   35 ns  final_phase                uvm_test_top.env
@@ -196,12 +200,11 @@ DD105-B BaseTest: 0 errors logged, no bound assertions
   the run phase is over. They're where a component gathers and checks its results and prints its
   summary, and `BaseTest`'s line comes from the test's `final_phase`.
 
-In this run `connect_phase` went from the bottom up, the `run_phase` tasks started in the same
-order, and every other phase went from the top down. Those are the orders that pyuvm 4.0.1's
-source sets for each phase, in `s09_phasing.py`. SystemVerilog UVM runs every phase from the
-bottom up except `build_phase` and `final_phase`, so a SystemVerilog UVM reference will give you
-the opposite order for `end_of_elaboration_phase`, `start_of_simulation_phase`, `extract_phase`,
-`check_phase` and `report_phase`.
+In this run `build_phase` and `final_phase` went from the top down, and every other phase went
+from the bottom up, with the `run_phase` tasks started in that order too. Those are the orders that
+pyuvm 5.0.0's source sets for each phase, in `_s09_phasing.py`, and they're the orders that
+SystemVerilog UVM uses, so a SystemVerilog UVM reference gives the same order for every phase on
+this page.
 
 pyuvm also has only these nine phases. It leaves out SystemVerilog UVM's run-time phases (reset,
 configure, main and shutdown), which run alongside `run_phase` there. SystemVerilog UVM can keep
@@ -224,8 +227,8 @@ at 0 ns:
    0 ns  run_phase starts           uvm_test_top.env.sb
    0 ns  run_phase starts           uvm_test_top.env
    0 ns  run_phase starts           uvm_test_top
-     0.00ns WARNING  root                               You did not call self.raise_objection() in any run_phase
-   0 ns  extract_phase              uvm_test_top
+     0.00ns WARNING  pyuvm                              You did not call self.raise_objection() in any run_phase
+   0 ns  extract_phase              uvm_test_top.env.drv
 ```
 
 The rest of the phases follow at 0 ns, `drv` counts 0 ticks, the line that the test meant to print
@@ -356,17 +359,17 @@ passed to the component when it's made.
 
 ## Further reading
 
-- pyuvm's [README at release 4.0.1](https://github.com/pyuvm/pyuvm/tree/4.0.1), "The pyuvm
+- pyuvm's [README at release 5.0.0](https://github.com/pyuvm/pyuvm/tree/5.0.0), "The pyuvm
   testbench": an ALU testbench built from the same kinds of pieces as Lab 01's, with notes on where
   pyuvm differs from SystemVerilog UVM and why.
 - ChipVerify's [UVM Phases](https://www.chipverify.com/uvm/uvm-phases). Its code is SystemVerilog.
-  Correction for pyuvm 4.0.1: it says that only `build_phase` and `final_phase` run from the top
-  down, but in pyuvm every phase except `connect_phase` and the start of `run_phase` does, as
+  Its order matches pyuvm 5.0.0's, with only `build_phase` and `final_phase` from the top down, as
   `PhaseOrderTest` shows. It also lists the run-time phases (reset, configure, main and shutdown),
   which pyuvm doesn't have.
 - ChipVerify's [UVM Objection](https://www.chipverify.com/uvm/uvm-objection). Its code is
   SystemVerilog. Its point that a run phase with no objection ends at time 0 holds in pyuvm too,
-  and pyuvm also prints the warning shown above. Correction for pyuvm 4.0.1: `raise_objection()` is a
-  method of the component and takes no argument, and there is no drain time.
+  and pyuvm also prints the warning shown above. Corrections for pyuvm 5.0.0: `raise_objection()`
+  is a method of the component, not of the phase. Its arguments (a description, and a stack level
+  for debugging) are optional. There is no drain time.
 
 Next: [Lab 01: One ALU, two frameworks](../labs/lab-01-one-alu-two-frameworks-overview.md).

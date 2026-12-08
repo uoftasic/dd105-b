@@ -134,7 +134,7 @@ and the test stops there. `none_test` sets `p = None`, prints a line, and then a
 
 ```text
 appending a beat to p
-     0.00ns WARNING  cocotb.Test none_test.none_test    'NoneType' object has no attribute 'data'
+     0.00ns WARNING  cocotb.regression                  classes_demo.none_test failed
                                                         Traceback (most recent call last):
                                                           File "/w/guide-examples/python-classes-and-cocotb-concurrency/classes_demo.py", line 78, in none_test
                                                             p.data.append(0x80)
@@ -204,11 +204,18 @@ attributes and then calls `report()`:
 
 ```text
 made a ForgetfulScoreboard; its attributes: ['expected']
-     0.00ns WARNING  cocotb.Test super_test.super_test  'ForgetfulScoreboard' object has no attribute 'name'
+     0.00ns WARNING  cocotb.regression                  classes_demo.super_test failed
+                                                        Traceback (most recent call last):
+                                                          File "/w/guide-examples/python-classes-and-cocotb-concurrency/classes_demo.py", line 121, in super_test
+                                                            sb.report()
+                                                          File "/w/guide-examples/python-classes-and-cocotb-concurrency/classes_demo.py", line 91, in report
+                                                            print(f"report() of Component, on {self.name}: {self.kind()}, {self.n_errors} errors")
+                                                                                               ^^^^^^^^^
+                                                        AttributeError: 'ForgetfulScoreboard' object has no attribute 'name'
 ```
 
-The traceback in the log points at the `print` in `report()`, not at the constructor that left the
-attribute out. The same rule applies in pyuvm to any method you override when the base class's
+The traceback points at the `print` in `report()`, not at the constructor that left the attribute
+out. The same rule applies in pyuvm to any method you override when the base class's
 version does work of its own. `RouterBaseTest.build_phase()` puts the router in `ConfigDB`, and
 `BaseTest.final_phase()` prints the closing line that the graders look for and fails the test if any
 component logged an error, so a test that overrides either one has to call the base version through
@@ -239,17 +246,19 @@ returns straight away, and the task first runs when the code that started it rea
 `await`. You can wait for a task later, or never.
 
 `start_test` starts three tasks, A, B and C, which finish 10, 20 and 30 ns after they start, and it
-does this three times. The first time it waits for all three with `await Combine(a, b, c)`, the
-second time it waits for the first one to finish with `await First(a, b, c)`, and the third time it
-waits for none of them:
+does this three times. Every task has a `complete` trigger, which fires when the task finishes,
+and `Combine` and `First` wait on triggers. The first time, the test waits for all three tasks with
+`await Combine(a.complete, b.complete, c.complete)`, the second time it waits for the first one to
+finish with `await First(a.complete, b.complete, c.complete)`, and the third time it waits for none
+of them:
 
 ```text
-  0 ns: start A, B and C, and await Combine(a, b, c)
+  0 ns: start A, B and C, and await Combine(a.complete, b.complete, c.complete)
  10 ns:   A finished
  20 ns:   B finished
  30 ns:   C finished
  30 ns: the test goes on after Combine
- 30 ns: start A, B and C, and await First(a, b, c)
+ 30 ns: start A, B and C, and await First(a.complete, b.complete, c.complete)
  40 ns:   A finished
  40 ns: the test goes on after First
  50 ns:   B finished
@@ -268,6 +277,13 @@ waits for none of them:
   with `Combine` before it went on.
 - When the test waited for none of them, it went on at once, at 60 ns, and the three tasks ran
   beside it.
+
+cocotb 2.1 also accepts the tasks themselves, as in `Combine(a, b, c)`, but it marks that use as
+deprecated and logs a `DeprecationWarning` for it. The labs wait on `complete` the same way, as in
+Lab 04's `First(body.complete, dog.complete, ...)`. cocotb 2.1 also has `gather()` and `select()`,
+which take coroutines and start the tasks themselves. Unlike `First`, `select()` cancels the others
+once the first one finishes, and `gather()` cancels the rest if one of them raises an exception. The
+labs don't use them.
 
 ![Lab 02's environment as tasks and queues](../assets/img/dd105b-lab02-tasks.svg){fig-alt="A block diagram. A generator box has an arrow labelled gen2drv to a driver box, which has an arrow labelled in to a dashed box labelled router (the design). The router's outputs out1 and out0 go to boxes labelled snk1 and snk0. A dot on the in arrow leads down to an in_mon box, and a dot on the out0 line leads down to an out0_mon box. Arrows labelled in2sb and out02sb lead from the two monitors to a scoreboard box at the bottom. The generator and driver have thick outlines; the note says thick boxes are what Env.run() waits for, and thin boxes are started with start_soon, never awaited, and cancelled when the test ends."}
 
@@ -441,7 +457,12 @@ When nothing waits for a task, cocotb fails the test with the task's exception a
 happens:
 
 ```text
-    20.00ns WARNING  cocotb.Task 2.broken_monitor       name 'pkts' is not defined
+    20.00ns WARNING  cocotb.regression                  tasks_demo.unwatched_test failed
+                                                        Traceback (most recent call last):
+                                                          File "/w/guide-examples/python-classes-and-cocotb-concurrency/tasks_demo.py", line 169, in broken_monitor
+                                                            pkts.append(0x80)             # noqa: F821, a name that doesn't exist
+                                                            ^^^^
+                                                        NameError: name 'pkts' is not defined
 ```
 
 `await t` raises the task's exception in the task that waits for it, so `joined_test` failed the
@@ -542,10 +563,15 @@ traceback is in the log.
 - The Python FAQ's answer to
   [why lambdas defined in a loop all return the same result](https://docs.python.org/3.12/faq/programming.html#why-do-lambdas-defined-in-a-loop-with-different-values-all-return-the-same-result),
   which is `capture_test`'s first loop with a `lambda` in place of a coroutine.
-- cocotb 2.0.1's [Coroutines and Tasks](https://docs.cocotb.org/en/v2.0.1/coroutines.html):
-  `start_soon`, `First` and `Combine`, and waiting for several things at once. It says that `First`
-  doesn't cancel the tasks that hadn't finished, as `start_test` shows. It doesn't say what happens
-  to tasks still running when a test ends, or to an exception in a task that nothing waits for;
-  `end_test` and the four exception tests on this page show what cocotb 2.0.1 does.
+- cocotb 2.1.0's [Coroutines, Triggers, Tasks, and Concurrency](https://docs.cocotb.org/en/v2.1.0/scheduler.html):
+  `start_soon`, tasks and their exceptions, cancelling a task, and waiting for several things at
+  once with `gather()`, `select()` and `TaskManager`. It says that `First` and `Combine` are "no
+  longer recommended except for passing to functions or objects where specifically triggers are
+  expected".
+- cocotb 2.1.0's [Writing Testbenches](https://docs.cocotb.org/en/v2.1.0/writing_testbenches.html),
+  "Passing and failing tests" and "Cleaning up resources": a test fails if it "or Task raises any
+  other Exception", and when a test ends, cocotb cancels every task still running that was started
+  with `start_soon`. `end_test` and the four exception tests on this page show what cocotb 2.1.0
+  does.
 
 Next: [Driving and sampling on the clock](driving-and-sampling-on-the-clock.md).

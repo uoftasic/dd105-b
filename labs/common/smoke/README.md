@@ -17,9 +17,9 @@ Run it in the course image:
 
 `TB_SRC=` builds another plain testbench the same way (its top module must have the same name as its
 file), and `BUILD=` moves the build folder. Each run leaves its waveform in `build/` as an `.fst`
-file. Verilator's `--trace-fst` doesn't build in the course image, because its FST writer needs
-`lz4.h` and the image has only the lz4 runtime library, so the makefile traces VCD and converts it
-with `vcd2fst`.
+file. The makefile traces VCD and converts it with `vcd2fst`, because in the 2026.08 course image
+Verilator's `--trace-fst` didn't build: its FST writer needs `lz4.h`, and that image had only the
+lz4 runtime library. The 2026.11 image has the header, and VCD with `vcd2fst` works in both.
 
 | File | What it is |
 |---|---|

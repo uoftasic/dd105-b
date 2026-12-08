@@ -161,7 +161,8 @@ class FifoEnv(uvm_component):
 
 class BaseVseq(uvm_sequence):
     """Handles the steps need, from the environment it is given. A pyuvm
-    sequence has no logger, so it reports through the environment's."""
+    sequence has a logger of its own, but BaseTest doesn't count it, so this
+    one reports through the environment's."""
 
     def __init__(self, name="vseq", env=None):
         super().__init__(name)

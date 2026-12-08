@@ -21,7 +21,7 @@ gives for it come from DD105-A's runs.
 
 UVM is standardised as IEEE 1800.2, which defines it as a library of SystemVerilog classes. pyuvm's
 README calls pyuvm "a clean implementation of IEEE 1800.2 in Python". pyuvm uses cocotb to talk to
-the simulator. The course image has pyuvm 4.0.1 installed beside cocotb 2.0.1, and because pyuvm is
+the simulator. The course image has pyuvm 5.0.0 installed beside cocotb 2.1.0, and because pyuvm is
 plain Python, none of it is compiled. Verilator builds a simulator from the ALU alone. When that
 simulator starts, cocotb imports your testbench, and your testbench imports pyuvm like any other
 Python package.
@@ -49,11 +49,15 @@ pieces, connects them and runs them in order. Lab 01's testbench uses these part
   `make run TEST=AluDirectedTest` picks it when the simulator starts.
 
 pyuvm leaves out some of SystemVerilog UVM. It has no macros, because Python doesn't need them to
-register a class with the factory or to print and copy an object. It reports through Python's
-`logging` instead of a report server, so when a component calls `self.logger.error()`, pyuvm prints
-the message and the test still passes. Every pyuvm test in the course derives from the course's
-`BaseTest`, which counts those errors and fails the test at the end if there were any. The course's
-verdict calls a pyuvm run `BROKEN` if it passed without printing `BaseTest`'s closing line.
+register a class with the factory or to print and copy an object. Its components report through
+Python's `logging`, so when a component calls `self.logger.error()`, pyuvm prints the message and
+the test still passes. pyuvm 5.0.0 also has a report server in the style of SystemVerilog UVM, but
+it is off unless a test turns it on, and it counts only reports made through `self.uvm_report`.
+Even then, an error it counted fails the test only if the test asks the report server for its
+counts at the end and raises an exception itself. The course leaves it off. Every pyuvm test in
+the course derives from the course's `BaseTest`, which counts the errors that components log with
+`self.logger.error()` and fails the test at the end if there were any. The course's verdict calls
+a pyuvm run `BROKEN` if it passed without printing `BaseTest`'s closing line.
 [From cocotb tests to pyuvm components](from-cocotb-tests-to-pyuvm-components.md#logged-errors-and-basetest)
 shows a test with and without it.
 
@@ -91,8 +95,8 @@ from DD105-A's Lab 01, on the same Verilator:
 | | cocotb | pyuvm | SystemVerilog UVM (DD105-A) |
 |---|---|---|---|
 | Lines of code (not counting blank lines, comments and docstrings) | 94 | 161 | 282 |
-| First build | 7.3 to 7.6 s | 7.3 s; 1.6 to 1.8 s after the cocotb build | 102 s |
-| Rebuild after you change the testbench | none | none | 26 s to 99 s |
+| First build | 7.3 to 7.6 s | 7.3 s; 1.6 to 1.8 s after the cocotb build | 91 s |
+| Rebuild after you change the testbench | none | none | 26 s to 129 s |
 | Run | 11.0 to 11.7 s, 10.6 to 11.2 s of it in `t02`'s 393,216 vectors | 0.54 s for 2000 vectors | 1.17 s for 2000 vectors |
 | Time per vector | about 0.03 ms | about 0.1 ms | at most 0.6 ms |
 
@@ -107,13 +111,13 @@ doesn't need.
 are Python. Most of the first build's 7.3 s goes on compiling the support code that Verilator and
 cocotb add to the simulator, and the compiler cache keeps that code for the next build
 ([Getting started](getting-started.md#how-long-things-take) has the numbers). DD105-A's build took
-102 s because Verilator compiled the whole UVM library along with the ALU and the testbench. Its
-build report counted 24.157 MB of source in 386 modules, and g++ spent 98.5 s of the 102.
+91 s because Verilator compiled the whole UVM library along with the ALU and the testbench. Its
+build report counted 24.158 MB of source in 386 modules, and g++ spent 82.2 s of the 91.
 
 **Rebuilds.** When you change either Python testbench, nothing has to be rebuilt before the next
 run, because cocotb imports the testbench each time the simulator starts. After the flag-check edit
 in Lab 01, Part 5, `make build` prints `Vtop is up to date.`, and it took 0.07 s when we timed it.
-In DD105-A the same edit to the SystemVerilog scoreboard cost a rebuild of 99 s. DD105-A also timed
+In DD105-A the same edit to the SystemVerilog scoreboard cost a rebuild of 129 s. DD105-A also timed
 two one-line edits: a change inside a task's body rebuilt in 26 s, and one new class member in 93 s.
 
 **Speed.** The table that cocotb prints at the end of a run puts `AluRandTest`'s 2000 vectors at
@@ -140,8 +144,9 @@ small as one ALU.
   doesn't add that part.
 
 In DD105-A, UVM's report server counted the errors by their ID, and printed `[VALUE]   282` at the
-end of a run with A01 switched on. pyuvm 4.0.1 has no report server, so in this course the
-scoreboard keeps its own counts by kind and prints them on the `[SB]` line in its `report_phase`.
+end of a run with A01 switched on. pyuvm 5.0.0's report server counts reports only by severity,
+not by ID, and the course leaves it off, so in this course the scoreboard keeps its own counts by
+kind and prints them on the `[SB]` line in its `report_phase`.
 On A01 that line is `[SB] 2000 vectors checked: 291 value mismatches (SUB 291)`.
 
 You still decide what the scoreboard checks, and Lab 01's shipped scoreboard checks only the
@@ -199,7 +204,7 @@ out which pieces moved across, which changed shape and which are new.
 
 ## Further reading
 
-- pyuvm's [README at release 4.0.1](https://github.com/pyuvm/pyuvm/tree/4.0.1): "IEEE 1800.2 and
+- pyuvm's [README at release 5.0.0](https://github.com/pyuvm/pyuvm/tree/5.0.0): "IEEE 1800.2 and
   pyuvm" goes through the standard section by section and says what pyuvm keeps, changes or leaves
   out, and "The pyuvm testbench" walks through a testbench for an ALU.
 - ChipVerify's [UVM Tutorial](https://www.chipverify.com/uvm/uvm-tutorial): a map of the

@@ -415,8 +415,8 @@ module tb_directed;
   // testbench and the router never race. Every task here starts and ends
   // 1 ns after a rising edge.
   //
-  // We tried nonblocking assignments first. Verilator 5.050 commits two
-  // nonblocking assignments to one signal in the same time step in source
+  // We tried nonblocking assignments first. Verilator 5.050 and 5.054 commit
+  // two nonblocking assignments to one signal in the same time step in source
   // order rather than in the order they ran, when a timing control separates
   // the two statements: an APB task that ends with psel <= 0 and is called
   // again at once, starting with psel <= 1, leaves psel low. Icarus gets it

@@ -48,7 +48,7 @@ What does the shipped testbench do, and what does it check?
     Full log: /foss/designs/modules/dd105-b/labs/lab-02-a-layered-testbench-without-pyuvm/build/build.log
    ========================================================================
    ========================================================================
-    built /foss/designs/modules/dd105-b/labs/lab-02-a-layered-testbench-without-pyuvm/build/sim_build/Vtop in 2.2 s (1.9M in /foss/designs/modules/dd105-b/labs/lab-02-a-layered-testbench-without-pyuvm/build/sim_build)
+    built /foss/designs/modules/dd105-b/labs/lab-02-a-layered-testbench-without-pyuvm/build/sim_build/Vtop in 2.2 s (2.1M in /foss/designs/modules/dd105-b/labs/lab-02-a-layered-testbench-without-pyuvm/build/sim_build)
     ccache:  Hits: 11 / 21 (52.38%)  Misses: 10 / 21 (47.62%)
    ========================================================================
     /foss/designs/modules/dd105-b/labs/lab-02-a-layered-testbench-without-pyuvm/build/sim_build/Vtop is up to date.
@@ -352,13 +352,18 @@ Which packets should come out of output 0, and did they?
 
    ```text
      7960.00ns INFO     tb.sb                              [SB] 100 packets in, 51 predicted for output 0, 49 checked, 47 errors
-     7960.00ns WARNING  ..ter_class_test.router_class_test the testbench reported 47 errors; the first: out0 delivered dst 0, 4 beats: 03 03 16 14 at 505 ns; expected dst 3, 6 beats: c0 3d 1a f2 51 72, which went in at 265 ns
+     7960.00ns WARNING  cocotb.regression                  test_router.router_class_test failed
+                                                           Traceback (most recent call last):
+                                                             File "/foss/designs/modules/dd105-b/labs/lab-02-a-layered-testbench-without-pyuvm/tb/test_router.py", line 43, in router_class_test
+                                                               assert n == 0, f"the testbench reported {n} error{'' if n == 1 else 's'}; the first: {env.first_error()}"
+                                                           AssertionError: the testbench reported 47 errors; the first: out0 delivered dst 0, 4 beats: 03 03 16 14 at 505 ns; expected dst 3, 6 beats: c0 3d 1a f2 51 72, which went in at 265 ns
                                                            assert 47 == 0
    ```
 
-   followed by the traceback of the failed assert and the verdict, `caught: AssertionError`. In
-   the `WARNING` line, cocotb prints the assert's message, and under it the comparison that
-   failed.
+   followed by cocotb's table of results and the verdict, `caught: AssertionError`. The `WARNING`
+   line says which test failed. Under it are the traceback, which ends at the assert in
+   `tb/test_router.py`, then the assert's message after `AssertionError:`, and last the comparison
+   that failed.
 
    In Part 2, on the golden router, `c0 3d 1a f2 51 72` came out of output 0, 20 ns after it went
    in. Its header, `c0`, is `1100_0000`. Which routing table entry should the router have used,

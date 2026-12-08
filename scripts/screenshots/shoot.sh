@@ -7,12 +7,12 @@
 # The current directory is mounted at /w and is the working directory inside the
 # container, so give every path relative to it (absolute paths under it also work).
 #
-#   SHOT_IMAGE  rig image (default asic-edu/shot-rig:2026.08)
+#   SHOT_IMAGE  rig image (default asic-edu/shot-rig:2026.11)
 #   SHOT_LOCK   if set, hold this lock file with flock while the container runs
 set -euo pipefail
 
 here="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
-image="${SHOT_IMAGE:-asic-edu/shot-rig:2026.08}"
+image="${SHOT_IMAGE:-asic-edu/shot-rig:2026.11}"
 
 args=()
 for a in "$@"; do

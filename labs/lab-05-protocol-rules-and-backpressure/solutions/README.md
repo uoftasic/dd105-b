@@ -42,10 +42,12 @@ in five, A's `gap_pct` of 20.
 
 ## Measured
 
-All in the course image (`asic-edu/gui-rig:2026.08`, which is `hpretl/iic-osic-tools:2026.08`
-with X11 layers added) with 2 CPUs and 3 GB, on Nov 17, 2026, `RouterTest` unless a row says
-otherwise. A count is the errors that `BaseTest` counted, then the failures the bound assertions
-counted (`u_sva.n_fail`); 50 errors is a run the scoreboard stopped at its 50th error.
+All in `hpretl/iic-osic-tools:2026.11`, the image that the course image `asic-edu/gui-rig:2026.11`
+adds X11 layers to, run headless with `scripts/ci/in-image.sh` with 2 CPUs and 3 GB, on Dec 7 and
+8, 2026, `RouterTest` unless a row says otherwise. A count is the errors that `BaseTest` counted,
+then the failures the bound assertions counted (`u_sva.n_fail`); 50 errors is a run the scoreboard
+stopped at its 50th error. Every count, cycle and coverage figure here came out the same as in the
+2026.08 image. The times are from the 2026.08 image (see [Times](#times)).
 
 ### Every bug on seed 1
 
@@ -179,7 +181,7 @@ additions draw nothing in Lab 04's tests:
 - `SinkDriver` in `SNK_PCT` with no item held runs the loop of Lab 04's `OutReadyDriver`: right
   after each rising edge it draws only when `ready_pct` is between 0 and 100, and it doesn't wait
   for the falling edge, so it waits on the same edges as Lab 04's driver did.
-- `SinkSeq` makes each item's values after `start_item()` returns, which in pyuvm 4.0.1 is when
+- `SinkSeq` makes each item's values after `start_item()` returns, which in pyuvm 5.0.0 is when
   the driver asks for the item (`get_next_item()` sets the item's `start_condition`). In
   `SNK_PCT` the driver asks for none, so the sequences draw nothing.
 - `RouterPkt`'s fourth `dist` value with weight 0, and its fourth `c_len` branch, changed none of
@@ -196,6 +198,9 @@ all three. On seed 1, `RouterInjectTest` printed
 Part 1 of the page has the student run it.
 
 ## Times
+
+These were measured on Nov 17, 2026, in the 2026.08 image (Verilator 5.050), and haven't been
+measured again on 2026.11.
 
 | What | Time |
 |---|---|
@@ -239,7 +244,10 @@ the router goes wrong are too. Where the spec left a choice, or this lab differs
   `gap_one_in=5` is A's `gap_pct` of 20.
 - **No `try_next_item()`.** The driver calls `get_next_item()` only when its mode isn't `SNK_PCT`
   and it holds no item, and `SinkSeq` is always waiting in `start_item()` with the next one, so the
-  call returns in the same time step. Part 3's first question asks why.
+  call returns in the same time step. Part 3's first question asks why. pyuvm 5.0.0 has
+  `try_next_item()`, but it returns the item as soon as the item is queued, without waiting for
+  `finish_item()` (`_s14_15_python_sequences.py`, `uvm_seq_item_export.try_next_item`), so the
+  driver would read a `ReadyItem` before `SinkSeq` had set its values.
 - **The error limit.** `make run BUG=B10 ERROR_LIMIT=1` (above), where A's page set `PLUSARGS=`.
 - **Route writes** are stamped with the cycle the APB monitor saw them complete, and applied at a
   header of a later cycle, as A's. `DROP_CNT` writes still apply at once; nothing writes it under
@@ -249,8 +257,9 @@ the router goes wrong are too. Where the spec left a choice, or this lab differs
 - **The `[PHASE]` line** names a sink's mode when it isn't `SNK_PCT` (`output 0 SNK_RANDOM`), and is
   Lab 04's line otherwise.
 - **`tb/router_sva.sv`'s comment** had a line starting with the simulator's name, which Verilator
-  5.050 read as a directive (`%Error-BADVLTPRAGMA`) and the build stopped. The comment is reworded
-  in `tb/` and `solutions/`; the assertions are DD105-A's.
+  reads as a directive (`%Error-BADVLTPRAGMA`), and the build stopped. Verilator 5.054 still does
+  this, with the name in lower or upper case. The comment is reworded in `tb/` and `solutions/`;
+  the assertions are DD105-A's.
 
 ## Lab 06's files
 

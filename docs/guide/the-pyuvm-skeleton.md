@@ -41,10 +41,10 @@ parents link the components into a tree. Lab 04's tree looks like this:
 *The components that `RouterLabTest`, `RouterEnv` and the agents build in Lab 04, once you've added
 `out1` in Part 2, drawn from a printout of the solution's tree. The test drawn at the top is
 `RouterInjectTest`, one of the tests built on `RouterLabTest`. The printout also had the ports,
-which are left out here: each monitor's `ap`, the scoreboard's `fate_ap`, the `seq_item_port` of
-`SrcDriver` and of `ApbDriver`, each sequencer's `seq_item_export`, and an `analysis_export` under
-each `Fwd` and under `cov`. When a component logs a message, the line names it by its path down this
-tree, such as `uvm_test_top.env.sb` for the scoreboard.*
+which are left out here: each monitor's `ap`, the scoreboard's `fate_ap`, the `seq_item_port` and
+`rsp_port` of `SrcDriver` and of `ApbDriver`, each sequencer's `seq_item_export`, and an
+`analysis_export` under each `Fwd` and under `cov`. When a component logs a message, the line names
+it by its path down this tree, such as `uvm_test_top.env.sb` for the scoreboard.*
 
 The test is at the top of everything the testbench builds, and pyuvm always names it
 `uvm_test_top`. Above it sits pyuvm's own root, `uvm_root`, which has no name in a path. The test
@@ -59,11 +59,13 @@ every component's logger.
 
 pyuvm has a class for each job: `uvm_test`, `uvm_env`, `uvm_agent`, `uvm_driver`, `uvm_monitor`,
 `uvm_sequencer`, `uvm_scoreboard` and `uvm_subscriber`. Most of them add little or nothing to
-`uvm_component`. `uvm_driver` adds the port it gets items through, `seq_item_port`, and
-`uvm_subscriber` adds the export it receives transactions on, `analysis_export`; the next two pages
-describe both. `uvm_agent`'s `build_phase` reads an `is_active` setting. `uvm_test`, `uvm_env`,
-`uvm_monitor` and `uvm_scoreboard` add nothing, and each is a plain component whose name says what
-it's for. In Lab 04's output agent, `OutReadyDriver` takes no items, so it derives from
+`uvm_component`. `uvm_driver` adds the port it gets items through, `seq_item_port`, and an
+analysis port for responses, `rsp_port`, which the course doesn't use. `uvm_subscriber` adds the
+export it receives transactions on, `analysis_export`; the next two pages describe it and
+`seq_item_port`. `uvm_agent`'s `build_phase` reads an `is_active` setting. `uvm_test` adds only the
+set-up for pyuvm's reporting in the style of SystemVerilog UVM, which is off unless you turn it on.
+`uvm_env`, `uvm_monitor` and `uvm_scoreboard` add nothing, and each is a plain component whose name
+says what it's for. In Lab 04's output agent, `OutReadyDriver` takes no items, so it derives from
 `uvm_component` rather than `uvm_driver`.
 
 pyuvm has no registration lines like SystemVerilog UVM's `` `uvm_component_utils ``. It registers
@@ -97,32 +99,33 @@ swapped, printed:
      0.00ns WARNING  cocotb.regression                  No tests left after filtering with: (^|\.)SkPhaseTset$
 ```
 
-and the verdict `BROKEN: every test skipped`, with a hint to compare the name with `make tests`.
+and the verdict `BROKEN: no tests`. cocotb 2.1.0 filtered out every test and wrote a
+`results.xml` with no test in it, and the verdict's hint says to compare the name with
+`make tests`.
 
 ## Phases
 
 Where Lab 03's `Env` started each piece's coroutine itself, pyuvm calls a fixed list of methods, the
 **phases**, on every component in the tree, and finishes each phase in the whole tree before it
-starts the next. A component overrides the phases it needs. pyuvm 4.0.1 has these nine, in this
+starts the next. A component overrides the phases it needs. pyuvm 5.0.0 has these nine, in this
 order:
 
 | Phase | Kind | Order in the tree | What goes in it |
 |---|---|---|---|
 | `build_phase` | function | top down | make the children; read configuration |
 | `connect_phase` | function | bottom up | connect ports between children |
-| `end_of_elaboration_phase` | function | top down | print or check the finished tree |
-| `start_of_simulation_phase` | function | top down | last settings before time moves |
+| `end_of_elaboration_phase` | function | bottom up | print or check the finished tree |
+| `start_of_simulation_phase` | function | bottom up | last settings before time moves |
 | `run_phase` | `async` | all at once | everything that takes simulated time |
-| `extract_phase`, `check_phase`, `report_phase` | function | top down | collect results, look for leftovers, print summaries |
+| `extract_phase`, `check_phase`, `report_phase` | function | bottom up | collect results, look for leftovers, print summaries |
 | `final_phase` | function | top down | the very end |
 
 The function phases take no simulated time. `run_phase` is a coroutine, and pyuvm starts every
-component's `run_phase` at the same moment, each as a cocotb task of its own. SystemVerilog UVM runs
-every phase but `build_phase` and `final_phase` from the bottom up, and has twelve more run-time
-phases (`reset_phase`, `main_phase` and so on) beside `run_phase`. In pyuvm 4.0.1's
-`s09_phasing.py`, only `connect_phase` runs from the bottom up, the `run_phase` tasks are started in
-that order too, and there are no run-time phases. So if you read SystemVerilog UVM material, expect
-the order of the later phases to differ. Here is the start of `SkPhaseTest`'s output:
+component's `run_phase` at the same moment, each as a cocotb task of its own, and starts them in
+bottom-up order. These are SystemVerilog UVM's orders too: it runs every phase but `build_phase`
+and `final_phase` from the bottom up. SystemVerilog UVM also has twelve more run-time phases
+(`reset_phase`, `main_phase` and so on) beside `run_phase`, and pyuvm 5.0.0's `_s09_phasing.py`
+has none of them. Here is the start of `SkPhaseTest`'s output:
 
 ```text
 0    ns  build_phase                uvm_test_top
@@ -173,8 +176,11 @@ A driver loops forever asking for items, and a monitor loops forever watching pi
 can't wait for every `run_phase` to return. Instead, pyuvm keeps the run phase going while any
 component holds an **objection**. A component that is in the middle of something calls
 `self.raise_objection()`, and calls `self.drop_objection()` when it's done, and the run phase ends
-as soon as every objection has been dropped. SystemVerilog UVM can also keep the phase open for a
-drain time after the last drop; pyuvm 4.0.1 has no drain time.
+as soon as every objection has been dropped. `raise_objection()` also takes an optional
+description, which pyuvm stores with the objection along with the file and line that raised it;
+the labs don't pass one.
+SystemVerilog UVM can also keep the phase open for a drain time after the last drop; pyuvm 5.0.0
+has no drain time.
 
 In `SkPhaseTest` the test holds an objection for 100 ns, `env.a1.child` holds one for 150 ns, and
 `env.mon` loops forever, printing every 40 ns:
@@ -189,7 +195,7 @@ In `SkPhaseTest` the test holds an objection for 100 ns, `env.a1.child` holds on
 100  ns  drops after 100 ns         uvm_test_top
 120  ns  run_phase: still looping   uvm_test_top.env.mon
 150  ns  drops after 150 ns         uvm_test_top.env.a1.child
-150  ns  extract_phase              uvm_test_top
+150  ns  extract_phase              uvm_test_top.env.mon
 ```
 
 ![Objections in SkPhaseTest: the test's from 0 to 100 ns, a1.child's from 0 to 150 ns; the run phase ends at 150 ns.](../assets/img/the-pyuvm-skeleton-objections.svg)
@@ -204,8 +210,8 @@ starts at 0 ns, pyuvm logs a warning, and the phase ends in the same time step:
 
 ```text
 0    ns  run_phase starts           uvm_test_top
-     0.00ns WARNING  root                               You did not call self.raise_objection() in any run_phase
-0    ns  extract_phase              uvm_test_top
+     0.00ns WARNING  pyuvm                              You did not call self.raise_objection() in any run_phase
+0    ns  extract_phase              uvm_test_top.env.mon
 ```
 
 A new test can pass this way without testing anything. If it starts its sequence in `run_phase` and
@@ -314,16 +320,17 @@ raise `AssertionError`. `SkFinalErrorTest` has a component that does that, and t
 - pyuvm's [documentation](https://pyuvm.readthedocs.io/en/latest/docsources/README.html) walks
   through a whole testbench for a small ALU, from its tests to its monitor and driver, and
   [UVM and Python](https://pyuvm.readthedocs.io/en/latest/docsources/UVM_and_Python.html) explains
-  what pyuvm changes from SystemVerilog UVM. The pages are for pyuvm's latest release, which is newer
-  than the course's 4.0.1. The SV-UVM-style reporting they describe, which
-  `set_sv_uvm_style_reporting_enabled()` turns on, isn't in 4.0.1.
+  what pyuvm changes from SystemVerilog UVM. The pages don't say which release they describe, and
+  the course's is 5.0.0. The SV-UVM-style reporting they describe, which
+  `set_sv_uvm_style_reporting_enabled()` turns on, is in 5.0.0, but the course leaves it off and
+  counts errors with `BaseTest` instead.
 - pyuvm's phases are in its source,
-  [`s09_phasing.py` at 4.0.1](https://github.com/pyuvm/pyuvm/blob/4.0.1/pyuvm/s09_phasing.py), and
+  [`_s09_phasing.py` at 5.0.0](https://github.com/pyuvm/pyuvm/blob/5.0.0/src/pyuvm/_s09_phasing.py), and
   each phase class says whether it runs from the top down or the bottom up.
 - ChipVerify's [UVM Phases](https://www.chipverify.com/uvm/uvm-phases) and
-  [UVM Objection](https://www.chipverify.com/uvm/uvm-objection) describe SystemVerilog UVM. They
-  give its order of phases, with every phase but build and final from the bottom up, and its twelve
-  run-time phases, and neither matches pyuvm 4.0.1. Their objections take the component as an
+  [UVM Objection](https://www.chipverify.com/uvm/uvm-objection) describe SystemVerilog UVM. Its
+  order of phases, with every phase but build and final from the bottom up, is also pyuvm 5.0.0's,
+  but its twelve run-time phases aren't in pyuvm. Their objections take the component as an
   argument, `phase.raise_objection(this)`, where pyuvm's are the component's own methods, and pyuvm
   has no drain time.
 - ChipVerify's [UVM Component](https://www.chipverify.com/uvm/uvm-component) and

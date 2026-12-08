@@ -1,14 +1,15 @@
-# DD105-B guide example: what pyuvm 4.0.1's register layer does, for
+# DD105-B guide example: what pyuvm 5.0.0's register layer does, for
 # docs/reference/pyuvm-register-api.md. guide-examples/README.md lists the
 # commands behind every output the page quotes.
 #
 #   make run TEST=RegPolicyTest       predict() on every access policy, and what
 #                                     configure(), add_reg() and the classes accept
-#   make run TEST=RegOpsTest          read() and write() through the map, on the router
+#   make run TEST=RegOpsTest          read(), write(), mirror() and update() through
+#                                     the map, on the router
 #   make run TEST=RegTwoOpsTest       two operations on one register at once
-#   make run TEST=RegBackdoorTest     the back door and the user front door
-#   make run TEST=RegAutoPredictTest  pyuvm's auto-predict switch, turned on
-#   make run TEST=RegAddrTest         register addresses as strings
+#   make run TEST=RegBackdoorTest     the back door and the other doors
+#   make run TEST=RegAutoPredictTest  the map's auto-predict and check-on-read
+#   make run TEST=RegAddrTest         addresses, the lock and a map's "RO" rights
 #
 # The bus side is labs/ref's APB agent, register model and adapter, none of
 # which needs the course venv. Every line the tests print starts with REGAPI.

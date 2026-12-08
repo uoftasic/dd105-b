@@ -134,8 +134,9 @@ constraint says which values can come out, not how often each one does, and to k
 them, as Lab 03's coverage does for the router's packet.
 
 The operations in the first line came out even because pyvsc draws each field that no constraint
-mentions without the solver, evenly over its values. (In DD105-A, on Verilator 5.050, an enum whose
-four names fill its two bits came out as its first name 813 times in 1,000.)
+mentions without the solver, evenly over its values. (DD105-A's SystemVerilog classes spread such
+a field evenly on Verilator 5.054 too: an enum that no constraint names, whose four names fill its
+two bits, came out 250, 248, 255 and 247 times in 1,000 draws.)
 
 ## Attributes that a constraint reads
 
@@ -214,10 +215,10 @@ rules out `K_ONES`:
 ```
 
 No call failed, and the other three kinds shared the draws in about the ratio 10 : 30 : 40 of their
-weights. In DD105-A, Verilator failed 921 and 199 times in 1,000 on the same two shapes, because it
-behaves as if it picks an entry of the `dist` first and solves the rest afterwards. On pyvsc you
-can constrain a packet's length inline whatever its weights, and line 3 of Lab 03's experiments
-shows it on a class with the same `kind` and `length` constraints as the router's packet.
+weights. In DD105-A, Verilator 5.054 didn't fail on the same two shapes either, and the second
+gave no `K_ONES`. On pyvsc you can constrain a packet's length inline whatever its weights, and
+line 3 of Lab 03's experiments shows it on a class with the same `kind` and `length` constraints
+as the router's packet.
 
 ## soft
 
@@ -272,9 +273,9 @@ a shift two times in three, and each time it's dropped the solver puts `SHR`. Wh
 
 ## unique and sum
 
-Lab 03's experiments also try `vsc.unique()` on a list and a constraint on a list's `sum`, the two
-constraints that DD105-A found Verilator gets wrong on an array. Lab 03, Part 4 uses the second, in
-a `FillPlan` whose eight lengths add up to 8.
+Lab 03's experiments also try `vsc.unique()` on a list and a constraint on a list's `sum`, two
+constraints on arrays that DD105-A's Lab 03 tries on Verilator too. Lab 03, Part 4 uses the
+second, in a `FillPlan` whose eight lengths add up to 8.
 
 ## Seeds
 

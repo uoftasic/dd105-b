@@ -3,7 +3,7 @@
 In this lab you'll give the Lab 05 testbench a register model built on pyuvm's register classes. You
 write the fields of `STATUS`, `DROP_CNT`, `LEVEL` and the four `ROUTE` registers, and the adapter
 that turns a register operation into an APB transfer. You also write a reset sequence, a predictor
-and a bit-bash sequence. SystemVerilog UVM's library has all three ready to use, but pyuvm 4.0.1
+and a bit-bash sequence. SystemVerilog UVM's library has all three ready to use, but pyuvm 5.0.0
 doesn't have them. The reset sequence reads each register that the router doesn't change on its own
 and compares it with its reset value. The predictor keeps the model's copy of the registers in step
 with every transfer on the bus, and the bit bash writes each bit both ways and reads it back, except
@@ -59,7 +59,7 @@ What does your Lab 05 testbench check about the registers?
    It ends with:
 
    ```text
-    built /foss/designs/modules/dd105-b/labs/lab-06-the-register-block/build/sim_build/Vtop in 2.4 s (2.1M in /foss/designs/modules/dd105-b/labs/lab-06-the-register-block/build/sim_build)
+    built /foss/designs/modules/dd105-b/labs/lab-06-the-register-block/build/sim_build/Vtop in 2.4 s (2.2M in /foss/designs/modules/dd105-b/labs/lab-06-the-register-block/build/sim_build)
     ccache:  Hits: 41 / 56 (73.21%)  Misses: 15 / 56 (26.79%)
    ========================================================================
     /foss/designs/modules/dd105-b/labs/lab-06-the-register-block/build/sim_build/Vtop is up to date.
@@ -153,14 +153,21 @@ with it?
    is a `uvm_reg` subclass whose `build()` makes its fields and configures each one with
 
    ```python
-   field.configure(parent, size, lsb_pos, access, is_volatile, reset)
+   field.configure(parent, size, lsb_pos, access, volatile, reset,
+                   has_reset, is_rand, individually_accessible)
    ```
 
    that is, its width, its lowest bit, its access policy (`"RO"`, `"RW"`, `"W1C"`, `"WC"` and so
-   on), whether the router changes it on its own (volatile), and its reset value.
-   `RouterRegs` configures each register at its address and adds it to the map. pyuvm keys the
-   map by the address as Python's `hex()` writes it, `"0x8"`, so the addresses are given as
-   `hex(addr)`. The specification's Register map gives each field's policy and volatility, and
+   on), whether the router changes it on its own (volatile), and its reset value. The last three
+   are `True, False, False` for every field in this lab: each field has a reset value
+   (`has_reset`), none is randomized (`is_rand`), and none can be read or written without the rest
+   of its register (`individually_accessible`). `RouterRegs` is complete as given. It makes the map
+   with `create_map()`, then configures and builds each register and adds it to the map at its
+   address, a plain `int`. The third argument of `add_reg()`, `"RW"`, says the map may both read
+   and write the register. The constructor ends with `lock_model()`, because the map works out
+   which register sits at which address only once the block is locked. Until then `by_addr()`,
+   which your predictor will use in Part 3, finds no register at all. The specification's Register
+   map gives each field's policy and volatility, and
    [Configuring a field](../reference/pyuvm-register-api.md#configuring-a-field), on the pyuvm
    register API page, gives the meaning of each argument and shows what pyuvm does with a field
    that's configured wrongly.
@@ -192,9 +199,8 @@ with it?
    The seven registers with no fields listed are the ones you finish in the next step.
 
 2. Write `build()` for `StatusReg`, `DropCntReg`, `LevelReg` and `RouteReg`, as their `TODO`s
-   describe; the four `ROUTE` registers are all made from `RouteReg`. pyuvm checks each field
-   against the one configured just before it, so configure them from bit 0 up. Then run
-   `make regcheck` again. You should see every register with its fields:
+   describe; the four `ROUTE` registers are all made from `RouteReg`. Then run `make regcheck`
+   again. You should see every register with its fields:
 
    ```text
         0x8  STATUS     NOROUTE[0:0] W1C, FULL[1:1] W1C, OVERSIZE[2:2] W1C
@@ -204,25 +210,30 @@ with it?
        0x20  ROUTE0     EN[0:0] RW, PORT[1:1] RW
    ```
 
-   with `ROUTE1` to `ROUTE3` like `ROUTE0`. When we configured `STATUS`'s fields from bit 2 down,
-   `make regcheck` printed this instead, spaces and all:
+   with `ROUTE1` to `ROUTE3` like `ROUTE0`. A register keeps its fields sorted by their lowest
+   bit, so the order in which `build()` configures them doesn't matter, but two fields can't share
+   a bit. When we gave `OVERSIZE` the lowest bit of `FULL`, 1, by mistake, `make regcheck` printed
+   this instead:
 
    ```text
-      the model doesn't build: AssertionError: STATUS -- _add_field:                 Fields FULL overlap                 with field                 OVERSIZE
+    REGCHECK  tb/router_ral.py:RouterRegs
+      the model doesn't build: pyuvm logged 1 error, the first: Field FULL overlaps field OVERSIZE in register STATUS
    ```
 
    and `make check` stopped with
-   `VERDICT: FAIL -- the register model doesn't build, so nothing was graded.` In a test, that
-   `AssertionError` would have looked like a check that fired, which is why the graders build the
-   model first.
+   `VERDICT: FAIL -- the register model doesn't build, so nothing was graded.` pyuvm logs the
+   error on its `RegModel` logger and builds the model anyway. `BaseTest` counts that error, so
+   `make run` on the same model printed `FAIL: 1 error, 0 assertions`, with the overlap as the
+   first error. On a planted bug that would look like a check that fired, which is why the graders
+   build the model first.
 
 3. Write the adapter's two methods, `ApbRegAdapter.reg2bus()` and `bus2reg()`. The map calls
    `reg2bus()` with each register operation and starts the `ApbItem` it returns on the APB
    sequencer. When the driver has finished the transfer, the map calls `bus2reg()` with the same
    item, and the status `bus2reg()` puts in `rw.status` is what the register's `read()` or
    `write()` returns. Give a transfer that ended with `PSLVERR` the status
-   `uvm_resp_t.ERROR_RESP`. pyuvm passes the address as the string the register was configured
-   with, so `reg2bus()` turns it back into a number with `int(rw.addr, 16)`.
+   `uvm_status_e.UVM_NOT_OK`, and every other transfer `uvm_status_e.UVM_IS_OK`. `rw.addr` is the
+   register's byte address as an `int`, so `reg2bus()` can put it in the `ApbItem` as it is.
 
 4. Write `RegResetSeq.body()`. It puts the mirror (the model's copy of each register) at the reset
    values. Then it reads each register that has at least one field that isn't volatile, and
@@ -306,7 +317,7 @@ sequence test?
    `UVM_PREDICT_WRITE` (it was written, so each field takes what its policy gives it),
    `UVM_PREDICT_READ` (it was read) or `UVM_PREDICT_DIRECT` (take it as it is). `make predict`
    builds your model and calls `predict()` on four of its registers. Read `src/predict.py`, write
-   down what the mirror of `STATUS` should hold after each of its four calls, then run it:
+   down what the mirror of `STATUS` should hold after each of its three calls, then run it:
 
    ```bash
    make predict
@@ -318,35 +329,43 @@ sequence test?
    STATUS (W1C), after the reset: 0x0
      then predict(0x7, UVM_PREDICT_DIRECT)     0x7
      then predict(0x1, UVM_PREDICT_WRITE)      0x6
-     then predict(0x6, UVM_PREDICT_READ)       0x0
-     then predict(0x6, UVM_PREDICT_DIRECT)     0x6
+     then predict(0x2, UVM_PREDICT_READ)       0x2
    DROP_CNT (WC), after the reset: 0x0
      then predict(0x302, UVM_PREDICT_DIRECT)   0x302
      then predict(0x5, UVM_PREDICT_WRITE)      0x0
-     then predict(0x302, UVM_PREDICT_DIRECT)   0x302
-     then predict(0x302, UVM_PREDICT_READ)     0x0
+     then predict(0x302, UVM_PREDICT_READ)     0x302
    CTRL (RW), after the reset: 0x0
      then predict(0x1, UVM_PREDICT_WRITE)      0x1
-     then predict(0x1, UVM_PREDICT_READ)       0x1
+     then predict(0x0, UVM_PREDICT_READ)       0x0
    ID (RO), after the reset: 0xd1050001
      then predict(0x1234, UVM_PREDICT_WRITE)   0xd1050001
    ```
 
    A write of `0x1` to `STATUS` clears only bit 0, any write clears `DROP_CNT`, and `ID` ignores a
-   write. Your predictor will call `predict()` after every read it sees. Which kind should it use?
+   write. A read prediction gives the mirror the value read under all four policies here (`RO`,
+   `RW`, `W1C` and `WC`), as `UVM_PREDICT_DIRECT` would. Your predictor will call `predict()`
+   after every read it sees.
+   Should it use `UVM_PREDICT_READ` or `UVM_PREDICT_DIRECT`? The register API page's
+   [A prediction during the register's own operation](../reference/pyuvm-register-api.md#a-prediction-during-the-registers-own-operation)
+   has the difference that `make predict` can't show.
 
    <details>
    <summary>Answer</summary>
 
-   `UVM_PREDICT_DIRECT`. After a read of `0x6`, `UVM_PREDICT_READ` left the mirror of `STATUS` at
-   0, and after a read of `0x302` it left `DROP_CNT`'s at 0, although the registers held the values
-   that were read. In pyuvm 4.0.1, a read prediction puts a field whose policy is `W1C` or `WC`, or
-   one of twelve other policies, back at its reset value instead of the value read; an `RW` or `RO`
-   field keeps the value read. `UVM_PREDICT_DIRECT` takes the value read for every policy. No
-   check in this testbench would notice the difference, because the `W1C` and `WC` fields here are
-   all volatile, and the mirror is never compared in a volatile field. With `UVM_PREDICT_READ` our
-   solution still passed the golden router and still caught all five bugs. Code that uses the
-   mirror of `STATUS`, for example to clear exactly the bits it last read, would go wrong.
+   `UVM_PREDICT_READ`. From the moment a register's `read()` or `write()` hands its operation to
+   the map until the transfer has finished, pyuvm skips a `UVM_PREDICT_DIRECT` on that register:
+   it logs a warning on `RegModel`, leaves the mirror as it was, and still returns `True`. The APB
+   monitor reports each transfer in the cycle it completes, before the model's `read()` has
+   returned, so a predictor that used `UVM_PREDICT_DIRECT` would miss every read that the model
+   itself makes. `UVM_PREDICT_READ` isn't skipped. `make predict` runs outside the simulator, where
+   no register is ever on the bus, so there the two kinds give the same mirror.
+
+   We ran our solution to this lab with `UVM_PREDICT_DIRECT` in the predictor. The golden router
+   still passed and `make check-all` still caught all five bugs with the same counts, but the log
+   had 618 lines like `Trying to predict value of register 'CTRL' while it is being accessed`.
+   In this testbench each of those reads returned what the mirror already held, apart from the
+   volatile fields, so the skipped predictions did no harm. A warning doesn't fail a test, so a
+   mirror that went wrong this way would show only in the next check that used it.
 
    </details>
 
@@ -385,9 +404,11 @@ sequence test?
    The mirror is wrong, and the router returned what was written. The mirror changes only when
    something calls `predict()`, and so far no code in the testbench calls it. The raw writes went
    around the model, and pyuvm doesn't predict after the model's own operations either, because
-   its auto-predict is off. We wrote the five registers with `wr_reg()` instead, and the same five
-   errors came back. The testbench needs a predictor that updates the mirror from every transfer
-   on the bus, whoever started it.
+   the map's auto-predict is off. We wrote the five registers with `wr_reg()` instead, and the
+   same five errors came back. `regs.map.set_auto_predict(True)` would make the map predict after
+   each of the model's own operations, but it would still miss every raw transfer, such as
+   `route()`, `ctrl()` and Lab 05's `wr()`. The testbench needs a predictor that updates the
+   mirror from every transfer on the bus, whoever started it.
 
    </details>
 

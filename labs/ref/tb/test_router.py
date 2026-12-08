@@ -58,7 +58,7 @@ class RouterRefTest(RouterBaseTest):
         for t in (main, dog):
             if t.done():
                 # Waiting on a task's `complete` doesn't raise what the task
-                # raised, and cocotb 2.0.1 then treats it as handled: without
+                # raised, and cocotb 2.1.0 then treats it as handled: without
                 # this line a NameError in a sequence ends it, and the test passes.
                 t.result()
             else:

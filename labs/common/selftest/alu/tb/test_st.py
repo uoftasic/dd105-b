@@ -315,8 +315,8 @@ class StFinalNoSuperTest(_Setup, BaseTest):
 
 @pyuvm.test()
 class StRegModelTest(_Setup, BaseTest):
-    """Builds a register model whose fields overlap: pyuvm raises AssertionError
-    in build_phase, which verdict.py alone would call caught. check.py builds
+    """Builds a register model whose fields overlap: pyuvm logs an error in
+    build_phase, which BaseTest counts and verdict.py alone would call caught. check.py builds
     the model first (REG_MODEL) and refuses it."""
 
     def build_phase(self):

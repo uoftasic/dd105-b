@@ -59,18 +59,18 @@ What does the starting testbench check, and does it catch this lab's two bugs?
     VENV  /foss/designs/.venvs/dd105-b
       from /foss/designs/modules/dd105-b/labs/common/requirements.txt
    ========================================================================
-    imports: vsc, cocotb_coverage, cocotb 2.0.1 pyuvm 4.0.1
-    created in 12.2 s, 37M
-   cocotb                         2.0.1
+    imports: vsc, cocotb_coverage, cocotb 2.1.0 pyuvm 5.0.0
+    created in 12.2 s, 38M
+   cocotb                         2.1.0
    cocotb-coverage                2.0
-   pyuvm                          4.0.1
+   pyuvm                          5.0.0
    pyvsc                          1.1.0
    ```
 
    You make it once, for this lab and the ones after it. pip downloads the two packages and the
    ones they depend on, so this step needs the network. The venv is in your workspace under
    `/foss/designs`, so it survives a restart of the container. It sees the image's own packages
-   too, which is why it lists the image's cocotb 2.0.1 and pyuvm 4.0.1 beside pyvsc 1.1.0 and
+   too, which is why it lists the image's cocotb 2.1.0 and pyuvm 5.0.0 beside pyvsc 1.1.0 and
    cocotb-coverage 2.0. Every run in this lab uses the venv's Python. Until the venv exists,
    `make check-all`, `make cov` and `make traps` stop at once with the message below, and
    `make run` builds the simulator first and then stops with the same message:
@@ -92,7 +92,7 @@ What does the starting testbench check, and does it catch this lab's two bugs?
    It ends with:
 
    ```text
-    built /foss/designs/modules/dd105-b/labs/lab-03-constraints-and-coverage/build/sim_build/Vtop in 2.1 s (1.9M in /foss/designs/modules/dd105-b/labs/lab-03-constraints-and-coverage/build/sim_build)
+    built /foss/designs/modules/dd105-b/labs/lab-03-constraints-and-coverage/build/sim_build/Vtop in 2.1 s (2.1M in /foss/designs/modules/dd105-b/labs/lab-03-constraints-and-coverage/build/sim_build)
     ccache:  Hits: 17 / 28 (60.71%)  Misses: 11 / 28 (39.29%)
    ```
 

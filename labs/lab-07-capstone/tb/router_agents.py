@@ -57,7 +57,7 @@ from cocotb.triggers import FallingEdge, RisingEdge
 from cocotb.utils import get_sim_time
 from pyuvm import (ConfigDB, uvm_agent, uvm_analysis_port, uvm_driver,
                    uvm_monitor, uvm_sequence, uvm_sequence_item, uvm_sequencer)
-from pyuvm.error_classes import UVMConfigItemNotFound
+from pyuvm import UVMConfigItemNotFound
 
 
 async def after_rising_edge(dut):

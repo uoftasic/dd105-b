@@ -131,8 +131,8 @@ Seed 1:
   it.
 - Catching the 15 planted bugs shows the environment finds those 15. A bug unlike all of them, in
   a rule the plan has no checker for, would go unseen.
-- The register model has no back door, because pyuvm 4.0.1 has none, so nothing here reads or
-  sets a register except through APB.
+- The register model has no back door, because in pyuvm 5.0.0 every back-door access raises
+  `NotImplementedError`, so nothing here reads or sets a register except through APB.
 
 ## 8. Sign-off
 

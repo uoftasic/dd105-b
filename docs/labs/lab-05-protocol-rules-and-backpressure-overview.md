@@ -60,7 +60,7 @@ the cycle in which the router went wrong?
    `tb/router_sva_bind.sv`, and it ends with:
 
    ```text
-    built /foss/designs/modules/dd105-b/labs/lab-05-protocol-rules-and-backpressure/build/sim_build/Vtop in 2.4 s (2.0M in /foss/designs/modules/dd105-b/labs/lab-05-protocol-rules-and-backpressure/build/sim_build)
+    built /foss/designs/modules/dd105-b/labs/lab-05-protocol-rules-and-backpressure/build/sim_build/Vtop in 2.4 s (2.2M in /foss/designs/modules/dd105-b/labs/lab-05-protocol-rules-and-backpressure/build/sim_build)
     ccache:  Hits: 29 / 42 (69.05%)  Misses: 13 / 42 (30.95%)
    ========================================================================
     /foss/designs/modules/dd105-b/labs/lab-05-protocol-rules-and-backpressure/build/sim_build/Vtop is up to date.
@@ -419,10 +419,13 @@ every cycle whatever is on the output?
    the next cycle's `ready` there, and drives it just after the rising edge; that loop is written
    for you.
 
-   pyuvm's driver has `get_next_item()`, which waits until its sequence hands over an item. It
-   doesn't have `try_next_item()`. The base test starts a `SinkSeq` on each sink before it resets
-   the router, and the sequence never ends. Why does the driver need a sequence like that, when the
-   source driver can work with sequences that send a few packets and stop?
+   The driver gets each item with `get_next_item()`, which waits until its sequence hands over an
+   item. pyuvm also has `try_next_item()`, which returns at once. This driver doesn't use it,
+   because that call hands over the item without waiting for the sequence's `finish_item()`, so a
+   `SinkSeq` item would arrive before the sequence had set its values. The base test starts a
+   `SinkSeq` on each sink before it resets the router, and the sequence never ends. Why does the
+   driver need a sequence like that, when the source driver can work with sequences that send a few
+   packets and stop?
 
    <details>
    <summary>Answer</summary>

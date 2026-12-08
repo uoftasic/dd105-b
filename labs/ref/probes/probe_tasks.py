@@ -1,5 +1,5 @@
 """
-DD105-B labs/ref probe: what cocotb 2.0.1 does with an exception raised in a
+DD105-B labs/ref probe: what cocotb 2.1.0 does with an exception raised in a
 task started with cocotb.start_soon(). Plain cocotb tests, no pyuvm, run on
 labs/ref's build (the router is only there to have a clock):
 

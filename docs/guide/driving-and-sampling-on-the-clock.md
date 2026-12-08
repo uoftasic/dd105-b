@@ -109,7 +109,7 @@ Here is the cycle that each of the three readings belongs to:
   *n* ends. At 85 ns, the falling edge before the 90 ns edge, the watcher read `in_valid` and
   `in_ready` both 1. So the cycle from 80 to 90 ns is `00`'s handshake, and the beat moved at 90 ns,
   as the test printed.
-- **At the edge**, on Verilator 5.050 in the course image, Python got the values from before the
+- **At the edge**, on Verilator 5.054 in the course image, Python got the values from before the
   edge, the same ones that the falling edge before it read. At 80 ns it read `in_ready` as 0.
 - **In `ReadOnly` after edge *n*** the watcher read the values in cycle *n* + 1, the cycle that edge
   *n* starts. At 80 ns it read `in_ready` as 1, and `in_valid` as 1 too, because the test's write
@@ -135,11 +135,12 @@ that time step:
   60 ns: ReadOnly: in_data aa, in_ready 1
 ```
 
-cocotb's documentation says that writes "are not applied immediately, but delayed until the next
-write cycle". The router doesn't see the write at that edge either, so a value written right after
-rising edge *n* is the input's value in cycle *n* + 1. In `edge_test`, `send_beat()` wrote `5a` to
-`in_data` right after the 90 ns edge, when `in_ready` was already 1, and the router took `00` at that
-edge and `5a` at the next one, at 100 ns.
+cocotb's documentation calls a plain write such as `dut.in_data.value = 0xAA` an *inertial deposit*,
+which its glossary defines as setting the value "at the end of the current delta cycle". The router
+doesn't see the write at that edge either, so a value written right after rising edge *n* is the
+input's value in cycle *n* + 1. In `edge_test`, `send_beat()` wrote `5a` to `in_data` right after
+the 90 ns edge, when `in_ready` was already 1, and the router took `00` at that edge and `5a` at the
+next one, at 100 ns.
 
 ## Reading in ReadOnly
 
@@ -150,11 +151,13 @@ waits for a rising edge, waits for `ReadOnly`, and writes `in_valid`:
 
 ```text
   30 ns: in the ReadOnly phase after the rising edge; writing in_valid
-    30.00ns WARNING  ..Test readonly_test.readonly_test Attempting settings a value during the ReadOnly phase.
+    30.00ns WARNING  cocotb.regression                  edges_demo.readonly_test failed
 ```
 
-The test stops there with a `RuntimeError`, and `make run` reports `BROKEN: RuntimeError`. A loop
-that reads in `ReadOnly` has to wait for another trigger before it can drive anything.
+The test stops there with a `RuntimeError`. The traceback under that line ends with
+`RuntimeError: Attempting settings a value during the ReadOnly phase.`, and `make run` reports
+`BROKEN: RuntimeError`. A loop that reads in `ReadOnly` has to wait for another trigger before it
+can drive anything.
 
 The second drawback is that a `ReadOnly` reading is stamped with the time of the edge that starts
 the cycle it describes. A log line at 80 ns describes the cycle from 80 to 90 ns, while a
@@ -257,8 +260,10 @@ stream it watched.
   "Reading at the clock edge". It reads a counter's output at the rising edge on Icarus 14.0 and gets
   the old value, as this page did on Verilator, and it lists the falling edge as the best of three
   ways to read a settled value.
-- cocotb 2.0.1's [Writing Testbenches](https://docs.cocotb.org/en/v2.0.1/writing_testbenches.html),
-  "Assigning values to signals", which says that writes are delayed, as `same_edge_test` shows.
+- cocotb 2.1.0's [`value` setter](https://docs.cocotb.org/en/v2.1.0/library_reference.html#cocotb.handle.ValueObjectBase.value),
+  whose default action is a [`Deposit`](https://docs.cocotb.org/en/v2.1.0/library_reference.html#cocotb.handle.Deposit),
+  and its glossary's [inertial deposit](https://docs.cocotb.org/en/v2.1.0/glossary.html#term-inertial-deposit):
+  the reason a write isn't there yet for a read in the same step, as `same_edge_test` shows.
 - ChipVerify's [Clocking Blocks](https://chipverify.com/systemverilog/systemverilog-clocking-blocks)
   and [Clocking Blocks Part 2](https://chipverify.com/systemverilog/systemverilog-clocking-blocks-part2):
   what DD105-A's clocking blocks do, with input and output skews and `#1step`. They are

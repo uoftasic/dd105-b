@@ -4,12 +4,12 @@ If you want to run the labs somewhere other than the course image, this page lis
 use, with the version of each that the image has, and says where each tool comes from and what works
 differently once you're outside the image.
 
-The course image is IIC-OSIC-TOOLS 2026.08, and it's what the workbench you set up in
+The course image is IIC-OSIC-TOOLS 2026.11, and it's what the workbench you set up in
 [IC101](https://uoftasic.com/ic101/) runs. Every number and every output on this course's pages
 comes from a run in it. The image already has Verilator, cocotb and pyuvm. From
 Lab 03 on, the labs also need pyvsc and cocotb-coverage, which aren't in the image, so `make venv`
 installs them into a Python virtual environment that these pages call the course venv. We checked
-every fact on this page on November 17, 2026, either in the image or against the source it names.
+every fact on this page on December 7, 2026, either in the image or against the source it names.
 The commands for installing the tools on other systems come from each project's own documentation,
 except Verilator's, which we copied from DD105-A's page, where they're quoted from Verilator's
 install guide. We haven't run any of these commands, so each block of them is marked
@@ -19,24 +19,24 @@ install guide. We haven't run any of these commands, so each block of them is ma
 
 | Tool | In the course image | What the labs use it for |
 |---|---|---|
-| Verilator | 5.050 (`Verilator 5.050 2026-07-01 rev v5.050`) | builds the design and any bound assertions into a simulator, through `labs/common/pyuvm.mk` and cocotb's own Verilator makefile |
+| Verilator | 5.054 (`Verilator 5.054 2026-11-01 rev v5.054`) | builds the design and any bound assertions into a simulator, through `labs/common/pyuvm.mk` and cocotb's own Verilator makefile |
 | g++ | 13.3.0 | compiles the C++ that Verilator writes |
 | mold | 2.30.0 | the linker that the image's Verilator was configured to use (`-fuse-ld=mold` in its `verilated.mk`) |
 | ccache | 4.9.1 | keeps compiled C++ between builds, so that a file that hasn't changed isn't compiled again; the image's `verilated.mk` has `OBJCACHE ?= ccache` |
 | GNU make, bash, GNU coreutils, GNU awk | make 4.3, bash 5.2.21, coreutils 9.4, gawk 5.2.1 | run `pyuvm.mk` |
 | Python | 3.12.3, as `/usr/bin/python3`, with `/usr/lib/x86_64-linux-gnu/libpython3.12.so.1.0` | the testbenches, which run inside the simulator, and the graders in `labs/common` |
-| cocotb | 2.0.1, with find_libpython 0.5.1 | starts Python inside the simulator and runs the tests; its Verilator makefile does the build |
-| pyuvm | 4.0.1 | the UVM classes, in Lab 01 and from Lab 04 on |
-| pytest | 9.1.1 | if it is installed, cocotb uses it to print more detailed `AssertionError` messages |
+| cocotb | 2.1.0, with find_libpython 0.5.1 | starts Python inside the simulator and runs the tests; its Verilator makefile does the build |
+| pyuvm | 5.0.0 | the UVM classes, in Lab 01 and from Lab 04 on |
+| pytest | 9.2.0 | cocotb 2.1.0 requires it, and uses it to print more detailed `AssertionError` messages |
 | pyvsc | 1.1.0, in the course venv | constrained random, from Lab 03 on |
 | cocotb-coverage | 2.0, in the course venv | functional coverage, from Lab 03 on |
 | Surfer | 0.7.0 | the waveform viewer the labs use |
 | `vcd2fst` | from GTKWave, in `/foss/tools/bin` | `make waves` converts the simulator's VCD to FST with it |
 
-cocotb 2.0.1 won't build with a Verilator older than 5.036. Line 25 of its Verilator makefile
+cocotb 2.1.0 won't build with a Verilator older than 5.036. Line 25 of its Verilator makefile
 (`cocotb_tools/makefiles/simulators/Makefile.verilator`) sets `VLT_MIN := 5.036`, and with an older
 version the build stops with an error message that begins `cocotb requires Verilator 5.036 or
-later`. Every output in the labs comes from 5.050, so any other version, even one that cocotb
+later`. Every output in the labs comes from 5.054, so any other version, even one that cocotb
 accepts, may print different numbers.
 
 The graders in `labs/common` use only Python's standard library, but two of their jobs need a
@@ -46,23 +46,23 @@ section says which Python each of them uses.
 
 ## The course image
 
-The image is Ubuntu 24.04.4 LTS. It is published on Docker Hub as `hpretl/iic-osic-tools:2026.08`,
+The image is Ubuntu 24.04.5 LTS. It is published on Docker Hub as `hpretl/iic-osic-tools:2026.11`,
 and the course pins it by digest:
 
 ```text
-hpretl/iic-osic-tools@sha256:3c371645b19c6f6564dc8c7b21e39ad1c1833d274fe5b85639afe1ba9d7987e7
+hpretl/iic-osic-tools@sha256:bc8a36ad88a3c9a8edf24cb4fa97141aaa570e1243be50b28eb90f980498e380
 ```
 
 On our machine, `docker image inspect` reports the image under that digest as `linux/amd64`, with
-61 layers and 11.7 GB unpacked. DD105-A pins the same digest, and its page gives the download as
-3.76 GB. The course's CI (`.github/workflows/labs.yml`) runs every lab in this image through
+63 layers and 11.9 GB unpacked. DD105-A pins the same digest, and its page gives the download as
+4.23 GB. The course's CI (`.github/workflows/labs.yml`) runs every lab in this image through
 `scripts/ci/in-image.sh`, which is a single `docker run` command with the course's limits of
 2 CPUs and 3 GB. If you have Docker and the image on your machine, these two commands, run from the
 top of a clone, build and run Lab 01's pyuvm testbench with the same image and limits that the CI
 uses:
 
 ```bash
-export IMAGE=hpretl/iic-osic-tools@sha256:3c371645b19c6f6564dc8c7b21e39ad1c1833d274fe5b85639afe1ba9d7987e7
+export IMAGE=hpretl/iic-osic-tools@sha256:bc8a36ad88a3c9a8edf24cb4fa97141aaa570e1243be50b28eb90f980498e380
 scripts/ci/in-image.sh make -C labs/lab-01-one-alu-two-frameworks
 ```
 
@@ -96,23 +96,24 @@ writable `/foss/designs`, it made `/w/.venv`:
  VENV  /w/.venv
    from /w/labs/common/requirements.txt
 ========================================================================
- imports: vsc, cocotb_coverage, cocotb 2.0.1 pyuvm 4.0.1
- created in 9.9 s, 37M
-cocotb                         2.0.1
+ imports: vsc, cocotb_coverage, cocotb 2.1.0 pyuvm 5.0.0
+ created in 9.9 s, 38M
+cocotb                         2.1.0
 cocotb-coverage                2.0
-pyuvm                          4.0.1
+pyuvm                          5.0.0
 pyvsc                          1.1.0
 ```
 
-The `--system-site-packages` option lets the venv see a cocotb and a pyuvm that are installed for the
-system's Python. In the image, though, any venv sees the image's cocotb, pyuvm and pytest, whether
-it was made with that option or not. The image sets `PYTHONPATH` to a list of folders that includes
-`/usr/local/lib/python3.12/dist-packages`, where those three packages are, and `pyuvm.mk` passes your
-`PYTHONPATH` on to the simulator after the lab's own folders. We made a venv without
-`--system-site-packages` and installed cocotb, pyuvm and the course's two packages into it. `pip`
-listed the image's pytest 9.1.1 in that venv, although we hadn't installed pytest, and a run's log
-said `Initialized cocotb v2.0.1 from /usr/local/lib/python3.12/dist-packages/cocotb`, so the run used
-the image's copy of cocotb even though the venv had its own.
+The `--system-site-packages` option lets the venv see a cocotb and a pyuvm that are installed for
+the system's Python. In the image, though, any venv sees the image's cocotb, pyuvm and pytest,
+whether it was made with that option or not. The image sets `PYTHONPATH` to a list of folders that
+includes `/usr/local/lib/python3.12/dist-packages`, where those three packages are, and `pyuvm.mk`
+passes your `PYTHONPATH` on to the simulator after the lab's own folders. We made a venv without
+`--system-site-packages` and asked its `pip` to install `cocotb==2.1.0`, `pyuvm==5.0.0` and the
+course's two packages. `pip list -v` then showed cocotb, pyuvm and pytest in
+`/usr/local/lib/python3.12/dist-packages`, so `pip` had found the image's copies and didn't install
+its own. A run's log said `Initialized cocotb v2.1.0 from
+/usr/local/lib/python3.12/dist-packages/cocotb`.
 
 ## Everything in one venv
 
@@ -126,7 +127,7 @@ pyuvm were out of reach:
 ```bash
 unset PYTHONPATH
 python3 -m venv .venv
-.venv/bin/python -m pip install -q cocotb==2.0.1 pyuvm==4.0.1 -r labs/common/requirements.txt
+.venv/bin/python -m pip install -q cocotb==2.1.0 pyuvm==5.0.0 -r labs/common/requirements.txt
 cd labs/lab-06-the-register-block
 make regcheck SYSTEM_PY=/w/.venv/bin/python PYTHON=/w/.venv/bin/python
 make run SYSTEM_PY=/w/.venv/bin/python PYTHON=/w/.venv/bin/python
@@ -134,23 +135,20 @@ make check SYSTEM_PY=/w/.venv/bin/python PYTHON=/w/.venv/bin/python
 ```
 
 `make regcheck` printed `the model builds: 10 registers`, and `make run` printed
-`ok: 0 errors, 0 assertions   5.78 s`. The log of that run had these lines:
+`ok: 0 errors, 0 assertions` and the run's time. The log of that run had these lines:
 
 ```text
-Initialized cocotb v2.0.1 from /w/.venv/lib/python3.12/site-packages/cocotb
-pytest not found, install it to enable better AssertionError messages
+Initialized cocotb v2.1.0 from /w/.venv/lib/python3.12/site-packages/cocotb
 [SB] 1123 packets in: 282 to output 0, 286 to output 1, 179 NOROUTE, 376 FULL; the highest level a header saw was 16
 [SB] beats checked: 1283 on output 0, 1254 on output 1; 6 DROP_CNT reads checked
 [SB] registers: 6 reads, 0 of STATUS checked; 0 transfers to bad addresses; irq checked in 0 cycles, wrong in 0
 ```
 
-The three `[SB]` lines are the same as the ones in
-[Lab 06, Part 1](../labs/lab-06-the-register-block-overview.md#part-1-the-lab-05-testbench-against-the-registers),
-and `make check` gave the verdict that part shows for the starter,
-`VERDICT: FAIL -- your test passes B01_status_write_clears_all too.` In an earlier run of the same
-commands, which used `/usr/bin/python3` and `pip`'s `--disable-pip-version-check`, the venv took
-14.0 s to make and came to 102 MB. The venv has no pytest, because nothing the course installs
-requires it, which is why cocotb printed `pytest not found` in the log.
+The three `[SB]` lines are the same as the ones in [Lab 06, Part
+1](../labs/lab-06-the-register-block-overview.md#part-1-the-lab-05-testbench-against-the-registers),
+and `make check` gave the verdict that part shows for the starter, `VERDICT: FAIL -- your test
+passes B01_status_write_clears_all too.` The venv came to 108 MB. It has pytest 9.2.0, because
+cocotb 2.1.0 requires pytest, so `pip` installed it along with cocotb.
 
 ## Installing on other systems
 
@@ -176,23 +174,23 @@ The metadata of the four packages, read from the copies in the image and in the 
 
 | Package | Python | Other requirements |
 |---|---|---|
-| cocotb 2.0.1 | 3.6.2 or later | find_libpython |
-| pyuvm 4.0.1 | 3.6 or later | cocotb 1.6.0 or later, and earlier than 3.0 |
+| cocotb 2.1.0 | 3.9 or later | find_libpython and pytest 6 or later (and exceptiongroup on Python older than 3.11) |
+| pyuvm 5.0.0 | 3.9 or later | cocotb 1.6.0 or later, and earlier than 3.0 |
 | pyvsc 1.1.0 | 3.10 or later | dv-solve, pyucis and toposort; on Linux x86-64 and macOS, also pyboolector |
 | cocotb-coverage 2.0 | 3.11 or later | cocotb 2.0 or later, python-constraint, pyyaml |
 
 pyvsc needs pyucis, and pyucis pulls in an MCP server stack (mcp, starlette, uvicorn, httpx2 and
 more), none of which the course uses
 ([`labs/common/README.md`](https://github.com/uoftasic/dd105-b/blob/main/labs/common/README.md#the-course-venv)).
-Neither install command above names a version. The labs were measured with cocotb 2.0.1,
-pyuvm 4.0.1, pyvsc 1.1.0 and cocotb-coverage 2.0, which are the versions that the command under
+Neither install command above names a version. The labs were measured with cocotb 2.1.0, pyuvm
+5.0.0, pyvsc 1.1.0 and cocotb-coverage 2.0, which are the versions that the command under
 [Everything in one venv](#everything-in-one-venv) pins.
 
-For Verilator, DD105-A's page
-([Getting the tools outside the course image](https://uoftasic.com/dd105-a/reference/getting-the-tools-outside-the-course-image.html#verilator-5.050))
-quotes these steps from Verilator 5.050's install guide (`docs/guide/install.rst` at tag
-`v5.050`), for building it from Git on Ubuntu. We copied them from DD105-A's page, not from the
-guide itself (*untested by us*):
+For Verilator, DD105-A's page ([Getting the tools outside the course
+image](https://uoftasic.com/dd105-a/reference/getting-the-tools-outside-the-course-image.html#verilator-5.054))
+quotes these steps from Verilator 5.054's install guide (`docs/guide/install.rst` at tag `v5.054`),
+for building it from Git on Ubuntu. We copied them from DD105-A's page, not from the guide itself
+(*untested by us*):
 
 ```bash
 # Prerequisites:
@@ -220,7 +218,7 @@ make -j `nproc`  # Build Verilator itself (if error, try just 'make')
 sudo make install
 ```
 
-For this course, the last of the three checkout lines becomes `git checkout v5.050`, without the
+For this course, the last of the three checkout lines becomes `git checkout v5.054`, without the
 `#`. DD105-A's page also quotes the guide's note that ccache and mold are
 "If present at build, needed for run", which means that if they were installed when you configured
 Verilator, they have to be installed wherever you use it.

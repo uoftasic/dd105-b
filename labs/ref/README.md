@@ -1,7 +1,7 @@
 # `labs/ref`: the router's reference pyuvm environment
 
 A complete pyuvm testbench for the packet router, the counterpart of DD105-A's `labs/ref` in
-pyuvm 4.0.1 on cocotb 2.0.1 and Verilator 5.050. Its cycle model was written from the specification
+pyuvm 5.0.0 on cocotb 2.1.0 and Verilator 5.054. Its cycle model was written from the specification
 ([`docs/reference/router-spec.md`](../../docs/reference/router-spec.md)). Before writing it, its
 author had read the router's package and top module (`router_pkg.sv`, `router.sv`) and the bug
 catalogue, `labs/common/bugs.py`, whose anchors quote one line of RTL for each bug, but not
@@ -20,7 +20,8 @@ It has:
   `psel` at 0 in every reset cycle and starts an interrupted transfer again, and the source drops a
   packet a reset cut short;
 - a register model on pyuvm's `uvm_reg` classes, an APB adapter, a predictor written for the course
-  (pyuvm has none), and reset-value and bit-bash sequences, which pyuvm doesn't have either;
+  (pyuvm's `uvm_reg_predictor` can't be made: its constructor raises), and reset-value and
+  bit-bash sequences, which pyuvm doesn't have;
 - a scoreboard whose reference model follows the specification cycle by cycle, routing table
   included;
 - functional coverage with cocotb-coverage: DD105-A's packet, APB and backpressure covergroups;
@@ -111,21 +112,30 @@ test, and `BaseTest` prints its counts and raises `AssertionError`.
 
 ## The register layer
 
-pyuvm 4.0.1 has the register model, the map and the adapter, and nothing that keeps the mirror up to
-date. `tb/router_ral.py` adds three pieces, which Lab 06 has students write:
+pyuvm 5.0.0 has the register model, the map, the adapter and auto-predict. Auto-predict sees only
+the model's own operations, though, and pyuvm's `uvm_reg_predictor` can't be made, because its
+constructor raises. `tb/router_ral.py` adds three pieces, which Lab 06 has students write:
 
 | Piece | Stands in for | What it does |
 |---|---|---|
-| `RouterRegPredictor` | `uvm_reg_predictor` | subscribes to the APB monitor. A write: `predict(value, UVM_PREDICT_WRITE)`, so each field follows its policy. A read: the check above, then `predict(value, UVM_PREDICT_DIRECT)`. The first cycle of a reset: `map.reset("HARD")`. A transfer with `PSLVERR`, or to an address that isn't a register, is skipped. |
+| `RouterRegPredictor` | `uvm_reg_predictor` | subscribes to the APB monitor. A write: `predict(value, UVM_PREDICT_WRITE)`, so each field follows its policy. A read: the check above, then `predict(value, UVM_PREDICT_READ)`. The first cycle of a reset: every field's mirror back to its reset value (`reset_mirror()`). A transfer with `PSLVERR`, or to an address that isn't a register, is skipped. |
 | `RegResetSeq` | `uvm_reg_hw_reset_seq` | puts the mirror at the reset values and reads every register; each field must read its reset value |
 | `RegBitBashSeq` | `uvm_reg_bit_bash_seq` | for every bit of every register outside a volatile field, twice: write the register with that bit flipped from the mirror, read it back, compare with the mirror the predictor moved |
 
-After a read the predictor uses `UVM_PREDICT_DIRECT`, because `UVM_PREDICT_READ` puts a W1C or WC
-field at its reset value instead of the value read (lines 3 and 7 of the pyuvm probe under
-[Library behaviour](#library-behaviour)).
-pyuvm raises `UVMFatalError` for two operations on one register at once, where SystemVerilog UVM
-makes the second wait, so the virtual sequences' `wr()` and `rd()` take a cocotb `Lock` per
-register.
+After a read the predictor uses `UVM_PREDICT_READ`, which takes the value read under all four of
+the router's policies (lines 3, 5 and 7 of the pyuvm probe under
+[Library behaviour](#library-behaviour)). It doesn't use `UVM_PREDICT_DIRECT`, because pyuvm skips
+a direct prediction on a register whose own `read()` or `write()` is still on the bus, and logs
+only a warning on its `RegModel` logger. The APB monitor reports each of the model's own transfers
+while that operation is under way
+([the pyuvm register API](../../docs/reference/pyuvm-register-api.md#a-prediction-during-the-registers-own-operation)).
+
+Each register holds a cocotb `Lock` for the whole of its `read()` or `write()`, so two operations
+on one register take turns, as in SystemVerilog UVM, and the virtual sequences' `wr()` and `rd()`
+call the model directly. A register's `reset()` releases that lock, and an operation still under
+way then raises `RuntimeError` when it ends. The router can be reset in the middle of a transfer,
+so the predictor and `RegResetSeq` put the mirror back field by field, with `reset_mirror()`,
+which leaves the locks alone.
 
 ## Reset
 
@@ -199,11 +209,11 @@ test 1.9 to 2.6 s. On seed 1, `RouterAllTest` ran for 16,991 cycles and reached 
 on its own. The lines its components print at the end (timestamps and file names cut):
 
 ```
-[uvm_test_top.env]: [ENV] 16 resets driven; 1 APB transfers started again after a reset; 2 packets abandoned at a reset or a wait limit
 [uvm_test_top.env.sb]: [SB] 16991 cycles, 16 resets; 5249 input beats in 1713 packets: 480 full, 19 full oversize, 415 noroute, 4 noroute oversize, 423 out0, 42 out0 oversize, 295 out1, 35 out1 oversize; output beats 1576 and 1485
 [uvm_test_top.env.sb]: [SB] 1200 register reads and 918 writes checked, 1001 transfers to bad addresses; irq 1 in 6307 cycles; 0 mismatches
 [uvm_test_top.env.cov]: [COV] 139 of 141 bins (pkt 85 of 87, apb 40 of 40, wait 14 of 14); coverage.xml written
 [uvm_test_top.env.predictor]: [RAL] 1200 register reads checked against the mirror, 918 writes predicted; 0 mismatches
+[uvm_test_top.env]: [ENV] 16 resets driven; 1 APB transfers started again after a reset; 2 packets abandoned at a reset or a wait limit
 DD105-B BaseTest: 0 errors logged, 0 assertion failures (u_sva.n_fail)
 ```
 
@@ -362,34 +372,45 @@ of everything under it, as the design found: `RouterSmokeTest` on seed 1 printed
 `[COV] 96 of 141 bins (pkt 54 of 87, apb 31 of 40, wait 11 of 14)`, and 96 and 141 are the three
 groups' counts added up. `merge_coverage()` merged the 130 files of the regression above.
 
-### pyuvm 4.0.1
+### pyuvm 5.0.0
 
 `probes/pyuvm_probe.py` predicts on this folder's register model, outside the simulator:
 
 ```
 1  STATUS mirror after predict(0x7, DIRECT):           0x7
 2  then predict(0x1, WRITE), W1C clears bit 0:          0x6
-3  then predict(0x6, READ) after reading 0x6:           0x0
+3  then predict(0x6, READ) after reading 0x6:           0x6
 4  then predict(0x6, DIRECT):                           0x6
 5  CTRL (RW) after predict(0x1, READ):                  0x1
 6  DROP_CNT (WC) at 0x302, then predict(0x0, WRITE):    0x0
-7  then predict(0x302, READ):                           0x0
+7  then predict(0x302, READ):                           0x302
 8  ID (RO) after predict(0x1234, WRITE):                0xd1050001
 ```
 
-- `UVM_PREDICT_READ` puts a W1C field at its reset value (line 3), as the design found, and a WC
-  field too (line 7); the design's reading of the source lists WC among the 14 other policies.
-  RW and RO behave (lines 5 and 8). The predictor uses `UVM_PREDICT_DIRECT` after a read (line 4).
+- `UVM_PREDICT_READ` takes the value read in a W1C field (line 3), a WC field (line 7) and an RW
+  field (line 5), and a write leaves an RO field as it was (line 8). This differs from the design,
+  which found that a read prediction put a W1C field at its reset value; that was pyuvm 4.0.1. In
+  pyuvm 5.0.0 a read prediction gives 0 or all ones only for a policy whose read clears or sets
+  the field, and leaves a write-only field alone (`_reg/uvm_reg_field.py:751-767`). So the
+  predictor uses `UVM_PREDICT_READ` after a read. `UVM_PREDICT_DIRECT` takes the value as it is
+  (line 4), but pyuvm skips it, with a warning on the `RegModel` logger, while the register's own
+  `read()` or `write()` is on the bus (`_reg/uvm_reg.py:867-872`).
+- Two operations on one register at once take turns: each register holds a cocotb `Lock` for the
+  whole of its `read()` and `write()` (`_reg/uvm_reg.py:68`, `496`, `538`). This also differs
+  from the design, which found that the second operation raised `UVMFatalError`. A register's
+  `reset()` releases the lock (`_reg/uvm_reg.py:437-449`), so the mirror is reset field by field
+  (see [The register layer](#the-register-layer)).
 - These are additions; the design doesn't mention them. `create()` takes only a name and a parent,
   so a component that needs more (a sink's port number) gets it as an attribute set right after
-  `create()`, before its `build_phase` runs. A driver has `get_next_item()` but no
-  `try_next_item()`, so the reactive sink's sequence runs forever and always has the next item
-  ready. A `uvm_sequence` has no logger, so the register sequences and the virtual sequences
-  report through a component's (the predictor's and the environment's), which `BaseTest` counts.
-- Two operations on one register at once raise `UVMFatalError`, as the design found. The virtual
-  sequences wait on a lock per register instead.
+  `create()`, before its `build_phase` runs. A driver has `try_next_item()`, which returns
+  `(False, None)` when no item is waiting (`_s14_15_python_sequences.py:327`), but the reactive
+  sink doesn't need it: its sequence runs for the whole test and always has the next item ready
+  for `get_next_item()`. A `uvm_sequence` has a logger of its own, as every `uvm_object` does,
+  but `BaseTest` counts only the errors of the components and of `RegModel`, so the register
+  sequences and the virtual sequences report through a component's logger (the predictor's or the
+  environment's).
 
-### cocotb 2.0.1
+### cocotb 2.1.0
 
 `probes/probe_tasks.py` raises `NameError` in a task started with `cocotb.start_soon()` and then
 waits for the task in four ways. The verdicts `make run` printed:
@@ -409,9 +430,11 @@ task that has finished. Before that line was there, `drain()` used an attribute 
 didn't have, the `AttributeError` ended the virtual sequence after 440 cycles, and `make run`
 printed `ok: 0 errors, 0 assertions` for `RouterSmokeTest`.
 
-The design found that nothing in pyuvm or cocotb warned. `cocotb.triggers.Lock("CTRL")` does: an
-earlier version of `router_seqs.py` named its locks, and every run printed
+The design found that nothing in pyuvm or cocotb warned. cocotb does warn in one place: a `Lock`
+made with a name, such as `cocotb.triggers.Lock("CTRL")`, gives
 `DeprecationWarning: The 'name' argument will be removed in a future release.`
+(`cocotb/_base_triggers.py:373`). An earlier version of `router_seqs.py`, which took a lock per
+register, named its locks, and every run printed that warning.
 
 ## Files
 

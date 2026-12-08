@@ -46,10 +46,11 @@ message carries the count and the first error.
 
 ## Measured
 
-All in the course image (`asic-edu/gui-rig:2026.08`, which is `hpretl/iic-osic-tools:2026.08`
-with X11 layers added) with 2 CPUs and 3 GB, on Nov 16, 2026. The test is plain cocotb
-(`BASE_TEST := 0`), so the grader's row for a caught bug says `AssertionError` instead of a count;
-the counts below are from the `[SB]` line of `make run BUG=<bug>` and from the assert's message.
+All in `hpretl/iic-osic-tools:2026.11`, the image that the course image `asic-edu/gui-rig:2026.11`
+adds X11 layers to, run headless with `scripts/ci/in-image.sh` with 2 CPUs and 3 GB, on Dec 7,
+2026, except the times below. The test is plain cocotb (`BASE_TEST := 0`), so the grader's row for
+a caught bug says `AssertionError` instead of a count; the counts below are from the `[SB]` line of
+`make run BUG=<bug>` and from the assert's message.
 
 ### Every bug on seed 1
 
@@ -152,6 +153,11 @@ starter's and the solution's `[ENV] sent` lines were the same in all 15 pairs of
 `[ENV] sent 100 packets (476 beats); output 0 took 243 beats and output 1 took 233` on seed 1.
 
 ### Times
+
+These are from the same commands on Nov 16, 2026, in the 2026.08 image, and we haven't measured
+them again in 2026.11. The ccache counts in the first two rows hold in 2026.11 too: a build with an
+empty ccache compiled all 7 files, and after Lab 01's two builds the ccache's counts went from 6
+hits and 8 misses to 11 hits and 10 misses.
 
 | What | Time |
 |---|---|

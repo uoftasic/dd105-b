@@ -29,8 +29,8 @@ Package: [`labs/lab-01-one-alu-two-frameworks/`](https://github.com/uoftasic/dd1
   | | cocotb | pyuvm | SystemVerilog UVM (DD105-A) |
   |---|---|---|---|
   | Lines (all / code) | | | 424 / 282 |
-  | First build | | | 102 s |
-  | Rebuild after you change the testbench | | | 26 s to 99 s |
+  | First build | | | 91 s |
+  | Rebuild after you change the testbench | | | 26 s to 129 s |
   | Run | | | 1.17 s for 2000 vectors |
   | A01 | | | caught, 282 `UVM_ERROR`s |
   | A02 | | | caught, 255 `UVM_ERROR`s |
@@ -75,9 +75,9 @@ recorded with? If you haven't set up the workbench yet, do
    You should see:
 
    ```text
-   Verilator 5.050 2026-07-01 rev v5.050
-   2.0.1
-   4.0.1
+   Verilator 5.054 2026-11-01 rev v5.054
+   2.1.0
+   5.0.0
    Python 3.12.3
    surfer 0.7.0 (git: v0.7.0)
    ```
@@ -92,7 +92,7 @@ recorded with? If you haven't set up the workbench yet, do
 
 For anything else, see IC101's [Troubleshooting](https://uoftasic.com/ic101/reference/troubleshooting.html) page.
 
-Check: `verilator --version` prints `5.050` and you are in `/foss/designs/modules/dd105-b`.
+Check: `verilator --version` prints `5.054` and you are in `/foss/designs/modules/dd105-b`.
 
 ## Part 2: The cocotb testbench
 
@@ -147,9 +147,10 @@ What does the cocotb test cost to build and run on Verilator, and what does it r
     Full log: /foss/designs/modules/dd105-b/labs/lab-01-one-alu-two-frameworks/build/cocotb/build.log
    ========================================================================
    ========================================================================
-    built /foss/designs/modules/dd105-b/labs/lab-01-one-alu-two-frameworks/build/cocotb/sim_build/Vtop in 7.3 s (1.5M in /foss/designs/modules/dd105-b/labs/lab-01-one-alu-two-frameworks/build/cocotb/sim_build)
+    built /foss/designs/modules/dd105-b/labs/lab-01-one-alu-two-frameworks/build/cocotb/sim_build/Vtop in 7.3 s (1.7M in /foss/designs/modules/dd105-b/labs/lab-01-one-alu-two-frameworks/build/cocotb/sim_build)
     ccache:  Hits: 0 / 7 ( 0.00%)  Misses: 7 / 7 (100.0%)
    ========================================================================
+    /foss/designs/modules/dd105-b/labs/lab-01-one-alu-two-frameworks/build/cocotb/sim_build/Vtop is up to date.
    ```
 
    and you should see, at the end:
@@ -164,7 +165,7 @@ What does the cocotb test cost to build and run on Verilator, and what does it r
                                                            ********************************************************************************************************
                                                            ** TESTS=3 PASS=3 FAIL=0 SKIP=0                               393224.00          10.64      36957.32  **
                                                            ********************************************************************************************************
-   - :0: Verilog $finish
+   - (null):0: Verilog $finish
    ------------------------------------------------------------------------
     ok: passed   10.94 s   log: build/cocotb/runs/test_alu-s1/run.log
    ------------------------------------------------------------------------
@@ -271,7 +272,7 @@ What does the same job cost when it's built from UVM's pieces in pyuvm?
 
    ```text
    ========================================================================
-    built /foss/designs/modules/dd105-b/labs/lab-01-one-alu-two-frameworks/build/sim_build/Vtop in 1.7 s (1.5M in /foss/designs/modules/dd105-b/labs/lab-01-one-alu-two-frameworks/build/sim_build)
+    built /foss/designs/modules/dd105-b/labs/lab-01-one-alu-two-frameworks/build/sim_build/Vtop in 1.7 s (1.7M in /foss/designs/modules/dd105-b/labs/lab-01-one-alu-two-frameworks/build/sim_build)
     ccache:  Hits: 6 / 14 (42.86%)  Misses: 8 / 14 (57.14%)
    ========================================================================
     /foss/designs/modules/dd105-b/labs/lab-01-one-alu-two-frameworks/build/sim_build/Vtop is up to date.
@@ -291,10 +292,10 @@ What does the same job cost when it's built from UVM's pieces in pyuvm?
 
    </details>
 
-   DD105-A's SystemVerilog UVM testbench for this ALU took 102 s to build with the same 2 CPUs. In
+   DD105-A's SystemVerilog UVM testbench for this ALU took 91 s to build with the same 2 CPUs. In
    that build, Verilator turned the whole UVM library into C++ along with the ALU and the
-   testbench. It counted 24.157 MB of source in 386 modules, nearly all of it from the UVM library,
-   and g++ spent 98.5 s of the 102 s compiling the C++ that Verilator made from it. Write your
+   testbench. It counted 24.158 MB of source in 386 modules, nearly all of it from the UVM library,
+   and g++ spent 82.2 s of the 91 s compiling the C++ that Verilator made from it. Write your
    pyuvm build's time in your table.
 
 2. Read `tb/alu_uvm.py`. Each piece is a class named after its counterpart in DD105-A's
@@ -478,9 +479,11 @@ Which bugs does the pyuvm testbench catch, and why?
 
    followed by the `AssertionError` that `BaseTest` raises, which quotes the first error, and then
    the verdict, `caught: 291 errors`. That `AssertionError` is how the verdict knows a check fired.
-   pyuvm has no report server, so the log has no table that counts errors by kind, like the
-   "Report counts by id" table that DD105-A's UVM printed. The per-operation count on the `[SB]`
-   line comes from the scoreboard's own counters.
+   The scoreboard reports through Python's `logging`, and nothing counts its errors by kind, so the
+   log has no table like the "Report counts by id" table that DD105-A's UVM printed. pyuvm 5.0.0
+   has an optional SV-UVM-style report server, which this course leaves off, and its summary counts
+   messages by severity, not by ID. The per-operation count on the `[SB]` line comes from the
+   scoreboard's own counters.
 
 4. The cocotb test's `t02` drove all 65,536 `SUB` vectors and found 65,024 of them wrong. The
    pyuvm test caught A01 on the tenth of its 2000 random vectors (`95.00ns` is 5 ns into the
@@ -526,8 +529,8 @@ rebuild?
    need to compare them. Count flag mismatches separately from value mismatches, with a counter and
    a per-operation list like `n_bad_value` and `bad_value`, and set both up in `build_phase`. Log
    each flag mismatch with `self.logger.error()` and a message that starts with `[FLAGS]`, and add
-   the flag count to the line that `report_phase` prints. pyuvm's messages have no IDs, so
-   `[FLAGS]` is only text for you to read. `BaseTest` counts every error together, so the two
+   the flag count to the line that `report_phase` prints. `self.logger.error()` takes no message
+   ID, so `[FLAGS]` is only text for you to read. `BaseTest` counts every error together, so the two
    counts on the `[SB]` line are the only place where the run keeps value and flag mismatches
    apart.
 
@@ -550,7 +553,7 @@ rebuild?
 
    The simulator is built from `rtl/alu.sv` alone, and `tb/alu_uvm.py` is a Python file that
    cocotb imports each time the simulator starts. The command took 0.07 s when we timed it. In
-   DD105-A, the same edit to the SystemVerilog scoreboard cost a rebuild of 99 s (87 s in an
+   DD105-A, the same edit to the SystemVerilog scoreboard cost a rebuild of 129 s (87 s in an
    earlier run). DD105-A also timed two one-line edits. Adding one member to a class rebuilt in
    93 s, and a change inside a task's body rebuilt in 26 s.
 
@@ -649,7 +652,7 @@ Questions:
    In pyuvm it cost about 1.7 times the code (161 code lines against 94). Its build cost no more
    than the cocotb test's, because the only thing compiled in either is the ALU (7.3 s from an
    empty ccache), and editing the testbench rebuilt nothing. In DD105-A's SystemVerilog it
-   cost three times the code, a first build of about 100 s, and 26 to 99 s every time the
+   cost three times the code, a first build of about 90 s, and 26 to 129 s every time the
    testbench changed. Neither is faster per vector than the cocotb test. The table that cocotb
    prints at the end of each run puts `AluRandTest`'s 2000 vectors at 0.19 s of real time, about
    0.1 ms each, and `t02`'s 393,216 at 10.64 s, about 0.03 ms each. DD105-A's 2000 vectors took

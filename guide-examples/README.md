@@ -2,8 +2,8 @@
 
 This folder holds the examples that DD105-B's guide and reference pages quote. Each folder belongs to
 one page and has the page's name. Every folder has a `Makefile` that includes the labs' shared
-[`labs/common/pyuvm.mk`](../labs/common/README.md), so it builds its design with Verilator 5.050
-and runs with cocotb 2.0.1 and pyuvm 4.0.1 in the course image, and it has the same targets as a lab
+[`labs/common/pyuvm.mk`](../labs/common/README.md), so it builds its design with Verilator 5.054
+and runs with cocotb 2.1.0 and pyuvm 5.0.0 in the course image, and it has the same targets as a lab
 (`make build`, `make run`, `make waves`, `make clean` and the rest). One build serves every test in a
 folder, and `TEST=` picks the test when you run. A folder whose Makefile sets `NEEDS_VENV := 1` also
 needs the course venv, which `make venv` makes, as in Lab 03, Part 1.
@@ -28,9 +28,9 @@ make run                            # ok: 0 errors   0.53 s
 make run TEST=AluDirectedTest       # ok: 0 errors   0.27 s
 make check-all                      # 2 of 3 caught, then make's error line
 make loc                            # 189/94 and 316/161
-du -sh build ../../.ccache          # 3.4M and 672K
+du -sh build ../../.ccache          # 3.7M and 688K
 make clean                          # removed ... The ccache (...) and the venv are kept.
-make venv && make clean-venv        # created in 9.6 s, 37M; then removed
+make venv && make clean-venv        # created in 9.6 s, 38M; then removed
 ```
 
 and the version checks from Lab 01, Part 1. *What a framework buys you* quotes DD105-A's numbers
@@ -68,7 +68,7 @@ run in, and this is Lab 01's ALU, which the tests never touch. The class example
 | `make run TEST=dispatch_test` | the two `report() of Component` lines |
 | `make run TEST=super_test` | `made a ForgetfulScoreboard; its attributes: ['expected']` and the `AttributeError` |
 | `make run TEST=class_attr_test` | the `Sink:` and `OwnSink:` lines |
-| `make run TEST=start_test` | the sixteen lines from `start A, B and C, and await Combine(a, b, c)` |
+| `make run TEST=start_test` | the sixteen lines from `start A, B and C, and await Combine(a.complete, b.complete, c.complete)` |
 | `make run TEST=capture_test` | `i = 2` three times, then `j = 0`, `j = 1`, `j = 2` |
 | `make run TEST=queue_test` | the `Queue(maxsize=0)` and `Queue(maxsize=1)` timelines |
 | `make run TEST=event_test` | the `first`, `second` and `third` waiters |
@@ -151,7 +151,7 @@ because cocotb needs one.
 | `make run TEST=SkPlainErrorTest BASE_TEST=0 RUN_NAME=SkPlainErrorTest-s1-nobase` | `ok: passed` |
 | `make run TEST=SkPlainErrorTest` | `BROKEN: no BaseTest line` |
 | `make run TEST=SkHangTest` | `FAIL: SimTimeoutError` at 1000 ns |
-| `make run TEST=SkPhaseTset` | `No tests left after filtering`, and `BROKEN: every test skipped` |
+| `make run TEST=SkPhaseTset` | `No tests left after filtering`, and `BROKEN: no tests` |
 | `make run TEST=SkFinalErrorTest` | `DD105-B BaseTest: 0 errors logged` before the `ERROR` line, and `ok: 0 errors` |
 
 The tree of Lab 04's testbench in the figure `scripts/figures/the_pyuvm_skeleton_tree.py` comes
@@ -239,8 +239,9 @@ Page: [Reactive agents and backpressure](../docs/guide/reactive-agents-and-backp
 `beat_src.sv` decides when each beat appears; the sink agent in `test_sink.py` takes the beats
 either by flipping a coin every cycle or by answering each beat with an item from its sequence.
 `SinkTest` prints how long 2,000 beats waited (`[WAIT]`, `[HIST]`), and in beat mode how
-`get_next_item()` behaved (`[DRV]`) and how long `randomize()` took (`[SEQ]`). Needs the venv
-(`+ITEM=vsc` imports pyvsc).
+`get_next_item()` behaved (`[DRV]`) and how long `randomize()` took (`[SEQ]`). `+TRY` makes the
+driver call `try_next_item()` instead, and its `[DRV]` line counts what that returned. Needs the
+venv (`+ITEM=vsc` imports pyvsc).
 
 | Command | What the page quotes |
 |---|---|
@@ -250,6 +251,8 @@ either by flipping a coin every cycle or by answering each beat with an item fro
 | `make run PLUSARGS="+MODE=beat +MAX_DELAY=12"` | per-beat delays from `random.randint`; the `[DRV]` line |
 | `make run PLUSARGS="+MODE=beat +MAX_DELAY=12 +ITEM=vsc"`, and the same with `SEED=2` and `SEED=3` | per-beat delays from pyvsc's `randomize()`; the `[SEQ]` line; the run's time |
 | `make run PLUSARGS="+MODE=beat +NOSEQ +MAX_CYCLES=3000"` | `0 beats taken in 3001 cycles` and the `[DRV]` line |
+| `make run PLUSARGS="+MODE=beat +NOSEQ +MAX_CYCLES=3000 +TRY"` | the `[DRV]` line of `try_next_item()` with no sequence |
+| `make run PLUSARGS="+MODE=beat +MAX_DELAY=12 +TRY"` | the `[WAIT]` line with every beat waiting 0 cycles, and the `[DRV]` line |
 
 `scripts/figures/reactive_wait_histograms.py` draws the page's figure from four of the `[HIST]`
 lines.
@@ -280,9 +283,9 @@ follows the design. No venv needed.
 | `make regcheck` | the four registers and their fields, `the model builds: 4 registers` |
 | `make run TEST=RegMirrorTest` | the `[RAL]` lines with the predictor, `FLAGS` included |
 | `make run TEST=RegMirrorTest PLUSARGS=+PREDICT=none` | the mirror missing both writes, and `MISMATCH` |
-| `make run TEST=RegMirrorTest PLUSARGS=+PREDICT=auto` | `UVMError: map -- predictor Not set`, BROKEN |
-| `make run TEST=RegPredictTest` | the fifteen `[RAL]` lines of `predict()` on four mirrors |
-| `make run TEST=RegQuirksTest` | `NOACCESS`, `KeyError: '0x00'`, the two writes at once, the `read(CHECK)`, the back door and the missing methods |
+| `make run TEST=RegMirrorTest PLUSARGS=+PREDICT=auto` | the mirror taking the model's write and missing the raw one, and `MISMATCH` |
+| `make run TEST=RegPredictTest` | the fourteen `[RAL]` lines of `predict()` on four mirrors |
+| `make run TEST=RegQuirksTest` | `NOACCESS`, the write to `ID` refused, the two writes at once, the skipped `UVM_PREDICT_DIRECT`, the `RuntimeError` after a reset, `mirror(UVM_CHECK)`, the volatile-field warnings, the back door and the missing sequences |
 
 `scripts/figures/register_model_paths.py` draws the page's diagram of this testbench.
 
@@ -333,12 +336,12 @@ and each test catches what an operation raises and prints it, so every run ends 
 
 | Command | What the page quotes |
 |---|---|
-| `make run TEST=RegPolicyTest` | `predict()` on a field of each of the 26 access policies; `predict()`'s `kind` and `path` arguments; what `configure()`, `add_reg()`, `map.reset()`, `add_hdl_path()` and `uvm_mem` refuse; which methods and classes exist |
-| `make run TEST=RegOpsTest` | `read()` and `write()` through the map, what `reg2bus()` receives, the mirror after each, `set_desired()` with `write(None, ...)`, and `uvm_door_e` passed as a path |
-| `make run TEST=RegTwoOpsTest` | two operations on one register at once, and on two registers |
-| `make run TEST=RegBackdoorTest` | `path_t.BACKDOOR` and `path_t.USER_FRONTDOOR`, and the register they leave stuck |
-| `make run TEST=RegAutoPredictTest` | `enable_auto_predict` set in each of the two modules that hold it |
-| `make run TEST=RegAddrTest` | registers configured at `"0x00"`, and added at an offset, and the map's base address |
+| `make run TEST=RegPolicyTest` | `predict()` on a field of each of the 26 access policies; `predict()`'s `kind` and `path` arguments; the warning from `get_mirrored_value()` on a volatile field; what `configure()` and `add_reg()` accept and what they log; `uvm_reg_predictor`; which methods and classes exist |
+| `make run TEST=RegOpsTest` | `read()`, `write()`, `mirror()` and `update()` through the map, what `reg2bus()` receives, the mirror after each, and a `read()` with pyuvm 4's argument order |
+| `make run TEST=RegTwoOpsTest` | two operations on one register at once, and on two registers, and a `predict()` during an operation |
+| `make run TEST=RegBackdoorTest` | `UVM_BACKDOOR`, `UVM_PREDICT`, `peek()` and `poke()` |
+| `make run TEST=RegAutoPredictTest` | `set_auto_predict()` and `set_check_on_read()` |
+| `make run TEST=RegAddrTest` | the map's base address, `get_reg_by_offset()`, a block that isn't locked, two registers at one address, `"RO"` rights, and a map with no sequencer |
 
 `grep REGAPI build/runs/<test>-s1/run.log` pulls a test's lines out of its log. In the course image
 with 2 CPUs and 3 GB, `make build` took 7.8 s with an empty ccache, and each run took 0.31 s to
@@ -356,9 +359,9 @@ cocotb's support code), 1.6 s and 2.1 s, and every run listed in their sections 
 The runs were made in a container with the clone mounted at `/w`, so a path in a quoted line starts
 with `/w`. On the workbench it starts with `/foss/designs/modules/dd105-b`. *Getting started* and
 *Getting the tools outside the course image* quote such lines and say so, and *Python classes and
-cocotb concurrency* quotes one, in a traceback. No other page quotes a line with the path. The pages
-from *Assertions for interface rules* on describe the lines that would have shown it (Verilator's
-`Verilog $stop` line, for example) in the text instead.
+cocotb concurrency* quotes three tracebacks with such lines. No other page quotes a line with the
+path. The pages from *Assertions for interface rules* on describe the lines that would have shown
+it (Verilator's `Verilog $stop` line, for example) in the text instead.
 
 ## Cleaning up
 

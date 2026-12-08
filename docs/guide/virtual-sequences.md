@@ -79,11 +79,14 @@ first call, and the graders called the run BROKEN:
    VseqItemTest: UVMSequenceError: Tried start_item in a virtual sequence v
 ```
 
-A pyuvm sequence has no logger of its own, because it isn't a component, so `info()` reports
-through the environment's logger. Every message from the virtual sequence therefore carries the
-environment's path, `[uvm_test_top.env]`, and you tell its lines from the environment's own by the
-`[VSEQ]` tag at the start of each message. In Lab 06 you'll pass the environment's logger to each
-register sequence you make, and the register sequences report through it.
+A pyuvm sequence isn't a component. In pyuvm 5 it has a `logger`, but nothing is attached to that
+logger to print what it's given: an info message sent through it never appears, and a warning or an
+error comes out as the bare message, with no time and no path. The course's `BaseTest` doesn't count
+errors logged there either, because it counts the errors of components. So `BaseVseq`'s `info()`
+method reports through the environment's logger. Every message from the virtual sequence therefore
+carries the environment's path, `[uvm_test_top.env]`, and you tell its lines from the environment's
+own by the `[VSEQ]` tag at the start of each message. In Lab 06 you'll pass the environment's logger
+to each register sequence you make, and the register sequences report through it.
 
 ## Doing two things at once
 
@@ -142,11 +145,12 @@ With `par()` the two branches run at the same time, and the step ended at 200 ns
 beat had gone in.
 
 `par()` awaits each task, and awaiting a cocotb task re-raises any exception that the task raised,
-so a branch that fails also fails the sequence and the test. One of `labs/ref`'s probes of
-cocotb 2.0.1 waits on a task's `complete` trigger instead, and never calls the task's `result()`.
-That test passes, and the task's exception is lost. So if you wait on `complete`, as our test does
-to give up after 2,000 cycles, call the task's `result()` afterwards, which raises the exception if
-there was one.
+so a branch that fails also fails the sequence and the test. A test that waits on a task's
+`complete` trigger instead, and never calls the task's `result()`, passes, and the task's exception
+is lost: `first_test` in
+[Python classes and cocotb concurrency](python-classes-and-cocotb-concurrency.md#an-exception-in-a-task)
+shows it on cocotb 2.1.0. So if you wait on `complete`, as our test does to give up after 2,000
+cycles, call the task's `result()` afterwards, which raises the exception if there was one.
 
 ## A loop that ends with the traffic
 
@@ -201,7 +205,7 @@ sequencer hands items to the driver from the front, in the order they were asked
 asks for its next item only after the driver has finished its last one, so the two sequences
 alternated item by item. Sometimes that's what you want, for example to mix two traffic streams
 together. It also means that if you start a second sequence on a sequencer while another one is
-running there, the two share the driver, and pyuvm 4.0.1's sequencer has no way for one sequence
+running there, the two share the driver, and pyuvm 5.0.0's sequencer has no way for one sequence
 to keep the driver to itself. Each of Lab 05's sinks runs a sequence that never ends, and Part 4
 asks you why `sink()` and `stall()` change the sink's `OutCfg` rather than starting a sequence on
 the sink's sequencer.
@@ -280,7 +284,7 @@ use the pattern on this page, a sequence given the environment.
   code than the page shows, so the names in it don't match.
 - [UVM Sequence Arbitration](https://www.chipverify.com/uvm/uvm-sequence-arbitration): how a
   SystemVerilog UVM sequencer chooses between sequences that run on it at the same time. pyuvm
-  4.0.1's sequencer has one order, first come first served.
+  5.0.0's sequencer has one order, first come first served.
 - [How to execute sequences via start()](https://www.chipverify.com/uvm/how-to-execute-sequences-via-start-method).
   Its example test starts a sequence without raising an objection, which works only because that
   sequence takes no simulation time.

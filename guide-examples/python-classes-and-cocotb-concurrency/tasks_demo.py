@@ -36,16 +36,16 @@ def start_three():
 
 @cocotb.test()
 async def start_test(dut):
-    say("start A, B and C, and await Combine(a, b, c)")
+    say("start A, B and C, and await Combine(a.complete, b.complete, c.complete)")
     a, b, c = start_three()
-    await Combine(a, b, c)
+    await Combine(a.complete, b.complete, c.complete)
     say("the test goes on after Combine")
 
-    say("start A, B and C, and await First(a, b, c)")
+    say("start A, B and C, and await First(a.complete, b.complete, c.complete)")
     a, b, c = start_three()
-    await First(a, b, c)
+    await First(a.complete, b.complete, c.complete)
     say("the test goes on after First")
-    await Combine(a, b, c)
+    await Combine(a.complete, b.complete, c.complete)
     say("Combine returns")
 
     say("start A, B and C, and await none of them")
@@ -96,7 +96,7 @@ async def queue_test(dut):
         q = Queue(maxsize=size)
         g = cocotb.start_soon(gen(q))
         d = cocotb.start_soon(drv(q))
-        await Combine(g, d)
+        await Combine(g.complete, d.complete)
 
 
 @cocotb.test()

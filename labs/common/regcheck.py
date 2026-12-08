@@ -4,27 +4,41 @@ DD105-B: build a lab's register model on its own, before any verdict.
     python3 regcheck.py --lab-dir <lab> --model tb/router_ral.py:RouterRegs [--py-path a:b]
     make regcheck                                    (the lab's REG_MODEL)
 
-pyuvm 4.0.1 checks a register model as it builds it, and reports what it
-finds with AssertionError: two fields that overlap give
-`AssertionError: ... Fields b overlap with field a`. In a test, that
-AssertionError lands in results.xml exactly as a check that fired does, so a
-broken model would be graded as a caught bug. check.py, regress.py and
-hunt.py therefore run this first, outside the simulator, and stop with this
-script's message if the model doesn't build.
+pyuvm 5.0.0 checks a register model as it builds it, and reports what it
+finds as an error on its "RegModel" logger: two fields that overlap give
+`Field B overlaps field A in register R`. BaseTest counts those errors as it
+counts a scoreboard's, so in a test a broken model would end in the same
+AssertionError as a check that fired, and would be graded as a caught bug.
+check.py, regress.py and hunt.py therefore run this first, outside the
+simulator, and stop with this script's message if the model doesn't build.
 
-It also catches one pyuvm trap that only shows at the first access: pyuvm
-keys a map's registers by the address as Python's hex() prints it ("0x8"),
-and looks a register up by the address string it was configured with, so a
-register configured at "0x08" or "0x00" raises KeyError on its first read or
-write.
+It also refuses a model that builds but can't be used: one with a warning
+from pyuvm as it builds (two registers at one address, say), one with no
+map holding registers, and one whose block isn't locked. pyuvm's map works
+out each register's address only in lock_model(), and until then
+get_reg_by_offset() finds no register at all.
 
 Exit status 0 if the model builds, 1 if it doesn't, 2 for a usage problem.
 """
 
 import argparse
 import importlib.util
+import logging
 import os
 import sys
+
+REG_MODEL_LOGGER = "RegModel"
+
+
+class Records(logging.Handler):
+    """Keeps every record at WARNING or above."""
+
+    def __init__(self):
+        super().__init__(level=logging.WARNING)
+        self.records = []
+
+    def emit(self, record):
+        self.records.append(record)
 
 
 def load(lab_dir, model, py_path):
@@ -50,12 +64,11 @@ def load(lab_dir, model, py_path):
 
 
 def registers(block):
-    """[(name, configured address, offset key, reg)] for every register in every map."""
+    """[(name, offset, reg)] for every register in every map of the block."""
     out = []
-    maps = [m for m in vars(block).values() if type(m).__name__ == "uvm_reg_map"]
-    for m in maps:
-        for key, reg in m.get_registers(as_dict=True).items():
-            out.append((reg.get_name(), reg.get_address(), key, reg))
+    for m in block.get_maps():
+        for reg in m.get_registers():
+            out.append((reg.get_name(), reg.get_offset(m), reg))
     return out
 
 
@@ -71,11 +84,13 @@ def main():
         return 0
 
     print(f" REGCHECK  {a.model}")
+    seen = Records()
+    reg_logger = logging.getLogger(REG_MODEL_LOGGER)
+    reg_logger.addHandler(seen)
+    reg_logger.propagate = False                     # we print what it says, once
     try:
         cls = load(a.lab_dir, a.model, a.py_path)
         block = cls()
-        if hasattr(block, "build") and not registers(block):
-            block.build()
         regs = registers(block)
     except SystemExit:
         raise
@@ -83,28 +98,28 @@ def main():
         first = str(e).strip().splitlines()[0] if str(e).strip() else "(no message)"
         print(f"   the model doesn't build: {type(e).__name__}: {first}")
         return 1
+    finally:
+        reg_logger.removeHandler(seen)
 
-    problems = []
+    errors = [r for r in seen.records if r.levelno >= logging.ERROR]
+    if errors:
+        print(f"   the model doesn't build: pyuvm logged {len(errors)} "
+              f"error{'' if len(errors) == 1 else 's'}, the first: {errors[0].getMessage()}")
+        return 1
+    problems = [f"pyuvm warned: {r.getMessage()}" for r in seen.records]
     if not regs:
-        problems.append("the model has no map with registers in it (uvm_reg_map, add_reg())")
-    for name, addr, key, reg in regs:
-        try:
-            canonical = hex(int(str(addr), 16))
-        except ValueError:
-            problems.append(f"{name}: address {addr!r} isn't a hex number")
-            continue
-        if str(addr) != canonical:
-            problems.append(f"{name}: configured at {addr!r}, which pyuvm looks up as {addr!r} in a "
-                            f"map that keys it as {canonical!r}: the first access raises KeyError. "
-                            f"Write it as {canonical!r}.")
+        problems.append("the model has no map with registers in it (create_map(), add_reg())")
+    elif not block.is_locked():
+        problems.append("the block isn't locked: call self.lock_model() once every register is "
+                        "in the map; until then the map finds no register by its address")
     for p in problems:
         print(f"   {p}")
     if problems:
         return 1
-    for name, addr, key, reg in sorted(regs, key=lambda r: int(r[2], 16)):
+    for name, offset, reg in sorted(regs, key=lambda r: r[1]):
         fields = ", ".join(f"{f.get_name()}[{f.get_lsb_pos() + f.get_n_bits() - 1}:{f.get_lsb_pos()}] "
                            f"{f.get_access()}" for f in reg.get_fields())
-        print(f"   {key:>5}  {name:<10} {fields}")
+        print(f"   {hex(offset):>5}  {name:<10} {fields}")
     print(f"   the model builds: {len(regs)} registers")
     return 0
 

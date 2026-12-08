@@ -1,44 +1,16 @@
-<testsuites name="results">
-  <testsuite name="all" package="all">
-    <property name="random_seed" value="1" />
-    <testcase name="StGoodTest" classname="test_st" file="/usr/local/lib/python3.12/dist-packages/pyuvm/extension_classes.py" lineno="171" time="0" sim_time_ns="0" ratio_time="0">
-      <skipped />
-    </testcase>
-    <testcase name="StEmptyTest" classname="test_st" file="/usr/local/lib/python3.12/dist-packages/pyuvm/extension_classes.py" lineno="197" time="0" sim_time_ns="0" ratio_time="0">
-      <skipped />
-    </testcase>
-    <testcase name="StFixedTest" classname="test_st" file="/usr/local/lib/python3.12/dist-packages/pyuvm/extension_classes.py" lineno="210" time="0" sim_time_ns="0" ratio_time="0">
-      <skipped />
-    </testcase>
-    <testcase name="StPlainTest" classname="test_st" file="/usr/local/lib/python3.12/dist-packages/pyuvm/extension_classes.py" lineno="218" time="0" sim_time_ns="0" ratio_time="0">
-      <skipped />
-    </testcase>
-    <testcase name="StAssertTest" classname="test_st" file="/usr/local/lib/python3.12/dist-packages/pyuvm/extension_classes.py" lineno="229" time="0.006201982498168945" sim_time_ns="625.0" ratio_time="100774.22827048015">
-      <failure error_type="AssertionError" error_msg="MISMATCH SUB 4b 4b: r=00 c=1&#10;assert (0, 1) == (0, 0)" />
-    </testcase>
-    <testcase name="StCrashTest" classname="test_st" file="/usr/local/lib/python3.12/dist-packages/pyuvm/extension_classes.py" lineno="244" time="0" sim_time_ns="0" ratio_time="0">
-      <skipped />
-    </testcase>
-    <testcase name="StFatalCheckTest" classname="test_st" file="/usr/local/lib/python3.12/dist-packages/pyuvm/extension_classes.py" lineno="258" time="0" sim_time_ns="0" ratio_time="0">
-      <skipped />
-    </testcase>
-    <testcase name="StConfigTest" classname="test_st" file="/usr/local/lib/python3.12/dist-packages/pyuvm/extension_classes.py" lineno="267" time="0" sim_time_ns="0" ratio_time="0">
-      <skipped />
-    </testcase>
-    <testcase name="StHangTest" classname="test_st" file="/usr/local/lib/python3.12/dist-packages/pyuvm/extension_classes.py" lineno="276" time="0" sim_time_ns="0" ratio_time="0">
-      <skipped />
-    </testcase>
-    <testcase name="StWatchdogTest" classname="test_st" file="/usr/local/lib/python3.12/dist-packages/pyuvm/extension_classes.py" lineno="285" time="0" sim_time_ns="0" ratio_time="0">
-      <skipped />
-    </testcase>
-    <testcase name="StNoSuperTest" classname="test_st" file="/usr/local/lib/python3.12/dist-packages/pyuvm/extension_classes.py" lineno="295" time="0" sim_time_ns="0" ratio_time="0">
-      <skipped />
-    </testcase>
-    <testcase name="StFinalNoSuperTest" classname="test_st" file="/usr/local/lib/python3.12/dist-packages/pyuvm/extension_classes.py" lineno="307" time="0" sim_time_ns="0" ratio_time="0">
-      <skipped />
-    </testcase>
-    <testcase name="StRegModelTest" classname="test_st" file="/usr/local/lib/python3.12/dist-packages/pyuvm/extension_classes.py" lineno="316" time="0" sim_time_ns="0" ratio_time="0">
-      <skipped />
-    </testcase>
-  </testsuite>
-</testsuites>
+<?xml version='1.0' encoding='utf-8'?>
+<testsuites name="cocotb tests"><testsuite name="test_st" errors="0" failures="1" skipped="0" tests="1" time="0.008" timestamp="2026-12-08T03:03:49.278685+00:00" hostname="a38e1673035b"><testcase classname="test_st" name="StAssertTest" time="0.008"><failure message="MISMATCH SUB 4b 4b: r=00 c=1&#10;assert (0, 1) == (0, 0)" type="AssertionError">Traceback (most recent call last):
+  File "labs/common/selftest/alu/tb/test_st.py", line 100, in run_phase
+    self.ap.write((pending.pop(0), int(d.result.value), int(d.carry.value)))
+  File "/usr/local/lib/python3.12/dist-packages/pyuvm/_s12_uvm_tlm_interfaces.py", line 475, in write
+    export.write(datum)
+  File "/usr/local/lib/python3.12/dist-packages/pyuvm/_s13_predefined_component_classes.py", line 213, in write
+    self.write_fn(tt)
+  File "labs/common/selftest/alu/tb/test_st.py", line 119, in write
+    self.mismatch(it, r, c, want)
+  File "labs/common/selftest/alu/tb/test_st.py", line 226, in mismatch
+    assert (r, c) == want, f"MISMATCH {it}: r={r:02x} c={c}"
+AssertionError: MISMATCH SUB 4b 4b: r=00 c=1
+assert (0, 1) == (0, 0)
+</failure><properties><property name="cocotb" value="True" /><property name="random_seed" value="1" /><property name="file" value="/usr/local/lib/python3.12/dist-packages/pyuvm/_extension_classes.py" /><property name="line" value="41" /><property name="sim_time_unit" value="ns" /><property name="sim_time_start" value="0.0" /><property name="sim_time_stop" value="625.0" /><property name="sim_time_duration" value="625.0" /><property name="sim_time_ratio" value="79601.35781267755" /></properties><system-err>Test failed with COCOTB_RANDOM_SEED=1
+</system-err></testcase></testsuite></testsuites>

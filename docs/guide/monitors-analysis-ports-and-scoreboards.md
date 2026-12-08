@@ -105,8 +105,10 @@ A subscriber has one export, and every item written to it arrives in the same me
 scoreboard that listens to several monitors needs a separate method for each input, so that it knows
 which monitor an item came from. SystemVerilog UVM declares a new imp class for each input with the
 macro `` `uvm_analysis_imp_decl ``, and each of those classes calls a different method of the
-scoreboard. pyuvm 4.0.1 has no such macro. Instead, Lab 04 gives its scoreboard a small subscriber
-for each input, a `Fwd`, which passes every item written to it on to one method of the scoreboard:
+scoreboard. pyuvm 5.0.0 has no such macro. It does define a class called `uvm_analysis_imp`, but
+the class is empty, with no `write()` and no way to name the method it should call. Instead, Lab 04
+gives its scoreboard a small subscriber for each input, a `Fwd`, which passes every item written to
+it on to one method of the scoreboard:
 
 ```python
 class Fwd(uvm_subscriber):
@@ -287,10 +289,10 @@ scoreboard works out the fate and the level, so `RouterCoverage` subscribes to t
 
 ## Further reading
 
-pyuvm 4.0.1 defines its analysis ports in
-[`s12_uvm_tlm_interfaces.py`](https://github.com/pyuvm/pyuvm/blob/4.0.1/pyuvm/s12_uvm_tlm_interfaces.py)
+pyuvm 5.0.0 defines its analysis ports in
+[`_s12_uvm_tlm_interfaces.py`](https://github.com/pyuvm/pyuvm/blob/5.0.0/src/pyuvm/_s12_uvm_tlm_interfaces.py)
 and `uvm_subscriber` in
-[`s13_predefined_component_classes.py`](https://github.com/pyuvm/pyuvm/blob/4.0.1/pyuvm/s13_predefined_component_classes.py).
+[`_s13_predefined_component_classes.py`](https://github.com/pyuvm/pyuvm/blob/5.0.0/src/pyuvm/_s13_predefined_component_classes.py).
 ChipVerify's pages are about SystemVerilog UVM:
 
 - [UVM Monitor](https://www.chipverify.com/uvm/uvm-monitor) builds a monitor for a register file.

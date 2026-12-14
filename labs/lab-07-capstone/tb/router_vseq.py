@@ -45,12 +45,12 @@ was checked".
 import random
 
 import cocotb
-from cocotb.triggers import Lock, RisingEdge
-from pyuvm import check_t, path_t, uvm_resp_t, uvm_sequence
+from cocotb.triggers import RisingEdge
+from pyuvm import uvm_door_e, uvm_sequence, uvm_status_e
 
 from router_agents import (SNK_FAST, SNK_PCT, SNK_RANDOM, SNK_SLOW, ApbRwSeq, ResetSeq,
                            RouterOneSeq, RouterPkt, RouterRandSeq)
-from router_ral import RegBitBashSeq, RegResetSeq, good_addr, volatile_mask
+from router_ral import RegBitBashSeq, RegResetSeq, good_addr, mirrored, volatile_mask
 
 CTRL, DROP_CNT, ROUTE0 = 0x04, 0x10, 0x20
 
@@ -122,31 +122,24 @@ class RouterBaseVseq(uvm_sequence):
     # Each helper takes a register of the model (self.regs.CTRL,
     # self.regs.ROUTE[2], ...). The map turns the operation into one APB
     # transfer through the adapter, so the APB monitor, the scoreboard and
-    # the predictor see it as they see a raw one. pyuvm raises
-    # UVMFatalError for two operations on one register at once, where
-    # SystemVerilog UVM makes the second wait, so each helper holds a lock
-    # for its register while the operation runs.
+    # the predictor see it as they see a raw one. Two operations on one
+    # register at once take turns: pyuvm 5 holds a lock for the register
+    # while each read() or write() runs, as SystemVerilog UVM does.
     @property
     def regs(self):
         return self.env.regs
 
     @property
     def logger(self):
-        """A pyuvm sequence has no logger, so the virtual sequences report
-        through the env's, which BaseTest counts."""
+        """A pyuvm sequence has a logger of its own, but BaseTest counts only
+        the errors of components (and of pyuvm's RegModel logger), so the
+        virtual sequences report through the env's."""
         return self.env.logger
-
-    def lock(self, reg):
-        locks = self.env.__dict__.setdefault("reg_locks", {})
-        if reg.get_name() not in locks:
-            locks[reg.get_name()] = Lock()
-        return locks[reg.get_name()]
 
     async def wr_reg(self, reg, value):
         """Write value to reg through the model."""
-        async with self.lock(reg):
-            status = await reg.write(value, self.regs.map, path_t.FRONTDOOR, check_t.NO_CHECK)
-        if status != uvm_resp_t.PASS_RESP:
+        status = await reg.write(value, uvm_door_e.UVM_FRONTDOOR, self.regs.map)
+        if status != uvm_status_e.UVM_IS_OK:
             self.logger.error(f"[VSEQ] writing {value:#x} to {reg.get_name()} returned {status.name}")
 
     async def rd_reg(self, reg):
@@ -154,20 +147,21 @@ class RouterBaseVseq(uvm_sequence):
         scoreboard checks every read of STATUS, and the predictor (connected
         in Lab 06, Part 3) checks every read against the mirror outside the
         volatile fields."""
-        async with self.lock(reg):
-            status, value = await reg.read(self.regs.map, path_t.FRONTDOOR, check_t.NO_CHECK)
-        if status != uvm_resp_t.PASS_RESP:
+        status, value = await reg.read(uvm_door_e.UVM_FRONTDOOR, self.regs.map)
+        if status != uvm_status_e.UVM_IS_OK:
             self.logger.error(f"[VSEQ] reading {reg.get_name()} returned {status.name}")
         return value
 
     async def check_reg(self, reg):
         """Read reg through the model and compare the value read with what
         the mirror held before the read, outside the volatile fields: what
-        SystemVerilog UVM's mirror(UVM_CHECK) does, which pyuvm doesn't
-        have. The mirror is taken first because the predictor, once it's
+        SystemVerilog UVM's mirror(UVM_CHECK) does. pyuvm 5's
+        reg.mirror(uvm_check_e.UVM_CHECK) compares only the bits that belong
+        to a field, and this compares the reserved bits too, which must read
+        0. The mirror is taken first because the predictor, once it's
         connected, puts the value read in it as the read completes."""
         dc = volatile_mask(reg)
-        want = reg.get_mirrored_value()
+        want = mirrored(reg)
         got = await self.rd_reg(reg)
         if (got | dc) != (want | dc):
             self.logger.error(f"[VSEQ] check_reg: {reg.get_name()} read {got:#x}; "

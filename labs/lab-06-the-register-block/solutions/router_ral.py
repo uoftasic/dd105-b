@@ -1,5 +1,5 @@
 """
-DD105-B Lab 06: the router's register layer, on pyuvm 4.0.1.
+DD105-B Lab 06: the router's register layer, on pyuvm 5.0.0.
 
   IdReg ... RouteReg  the router's registers, one class each (the four
                       ROUTE registers share RouteReg), with the fields of
@@ -14,11 +14,11 @@ DD105-B Lab 06: the router's register layer, on pyuvm 4.0.1.
   RegBitBashSeq       writes every bit outside a volatile field both ways
                       and reads it back (Part 3)
 
-pyuvm has the classes for the model, the map and the adapter, and nothing
-that keeps the mirror up to date: its uvm_reg_predictor class is empty,
-auto-predict is off, a register has no mirror(), and none of SystemVerilog
-UVM's built-in register sequences is there. So this lab writes the
-predictor and the two sequences.
+pyuvm 5.0.0 has the classes for the model, the map and the adapter, and
+auto-predict, but nothing that updates the mirror from what a bus monitor
+sees: its uvm_reg_predictor can't be made (its constructor raises).
+None of SystemVerilog UVM's built-in register sequences is there either. So
+this lab writes the predictor and the two sequences.
 
 This file imports nothing from the course venv, so `make regcheck`, and the
 graders before every verdict, can build RouterRegs with the image's own
@@ -29,8 +29,8 @@ the ROUTE registers, the adapter, the predictor's write() and both
 sequences' body() are filled in, as Parts 2 and 3 of the lab ask.
 """
 
-from pyuvm import (access_e, check_t, path_t, uvm_predict_e, uvm_reg, uvm_reg_adapter,
-                   uvm_reg_block, uvm_reg_field, uvm_reg_map, uvm_resp_t, uvm_sequence,
+from pyuvm import (uvm_access_e, uvm_door_e, uvm_endianness_e, uvm_predict_e, uvm_reg,
+                   uvm_reg_adapter, uvm_reg_block, uvm_reg_field, uvm_sequence, uvm_status_e,
                    uvm_subscriber)
 
 # The ten addresses of the register map (router-spec.md). Every other one of
@@ -46,13 +46,16 @@ def good_addr(a):
 # ── the registers ────────────────────────────────────────────────────────────
 # Each register's build() makes its fields and configures each one:
 #
-#   field.configure(parent, size, lsb_pos, access, is_volatile, reset)
+#   field.configure(parent, size, lsb_pos, access, volatile, reset,
+#                   has_reset, is_rand, individually_accessible)
 #
 # with the field's width and lowest bit, its access policy ("RO", "RW",
 # "W1C", "WC", ...), whether the router changes it on its own (volatile), and
-# its reset value. pyuvm checks each field against the one configured just
-# before it, so configure them from bit 0 up. uvm_reg.configure() calls
-# build(), so the fields exist once RouterRegs has configured the register.
+# its reset value. The last three are SystemVerilog UVM's, and pyuvm 5 warns
+# if you leave them out: every field here has a reset value, none is
+# randomized, and none can be accessed on its own (True, False, False).
+# RouterRegs calls each register's build() after its configure(), as a
+# SystemVerilog UVM register block does.
 
 class IdReg(uvm_reg):
     """ID (0x00): the design's ID, read-only."""
@@ -62,7 +65,7 @@ class IdReg(uvm_reg):
 
     def build(self):
         self.ID = uvm_reg_field("ID")
-        self.ID.configure(self, 32, 0, "RO", False, 0xD105_0001)
+        self.ID.configure(self, 32, 0, "RO", False, 0xD105_0001, True, False, False)
 
 
 class CtrlReg(uvm_reg):
@@ -73,7 +76,7 @@ class CtrlReg(uvm_reg):
 
     def build(self):
         self.EN = uvm_reg_field("EN")
-        self.EN.configure(self, 1, 0, "RW", False, 0)
+        self.EN.configure(self, 1, 0, "RW", False, 0, True, False, False)
 
 
 class StatusReg(uvm_reg):
@@ -85,11 +88,11 @@ class StatusReg(uvm_reg):
 
     def build(self):
         self.NOROUTE = uvm_reg_field("NOROUTE")
-        self.NOROUTE.configure(self, 1, 0, "W1C", True, 0)
+        self.NOROUTE.configure(self, 1, 0, "W1C", True, 0, True, False, False)
         self.FULL = uvm_reg_field("FULL")
-        self.FULL.configure(self, 1, 1, "W1C", True, 0)
+        self.FULL.configure(self, 1, 1, "W1C", True, 0, True, False, False)
         self.OVERSIZE = uvm_reg_field("OVERSIZE")
-        self.OVERSIZE.configure(self, 1, 2, "W1C", True, 0)
+        self.OVERSIZE.configure(self, 1, 2, "W1C", True, 0, True, False, False)
 
 
 class IntEnReg(uvm_reg):
@@ -100,11 +103,11 @@ class IntEnReg(uvm_reg):
 
     def build(self):
         self.NOROUTE = uvm_reg_field("NOROUTE")
-        self.NOROUTE.configure(self, 1, 0, "RW", False, 0)
+        self.NOROUTE.configure(self, 1, 0, "RW", False, 0, True, False, False)
         self.FULL = uvm_reg_field("FULL")
-        self.FULL.configure(self, 1, 1, "RW", False, 0)
+        self.FULL.configure(self, 1, 1, "RW", False, 0, True, False, False)
         self.OVERSIZE = uvm_reg_field("OVERSIZE")
-        self.OVERSIZE.configure(self, 1, 2, "RW", False, 0)
+        self.OVERSIZE.configure(self, 1, 2, "RW", False, 0, True, False, False)
 
 
 class DropCntReg(uvm_reg):
@@ -116,9 +119,9 @@ class DropCntReg(uvm_reg):
 
     def build(self):
         self.NOROUTE_CNT = uvm_reg_field("NOROUTE_CNT")
-        self.NOROUTE_CNT.configure(self, 8, 0, "WC", True, 0)
+        self.NOROUTE_CNT.configure(self, 8, 0, "WC", True, 0, True, False, False)
         self.FULL_CNT = uvm_reg_field("FULL_CNT")
-        self.FULL_CNT.configure(self, 8, 8, "WC", True, 0)
+        self.FULL_CNT.configure(self, 8, 8, "WC", True, 0, True, False, False)
 
 
 class LevelReg(uvm_reg):
@@ -129,9 +132,9 @@ class LevelReg(uvm_reg):
 
     def build(self):
         self.LEVEL0 = uvm_reg_field("LEVEL0")
-        self.LEVEL0.configure(self, 5, 0, "RO", True, 0)
+        self.LEVEL0.configure(self, 5, 0, "RO", True, 0, True, False, False)
         self.LEVEL1 = uvm_reg_field("LEVEL1")
-        self.LEVEL1.configure(self, 5, 8, "RO", True, 0)
+        self.LEVEL1.configure(self, 5, 8, "RO", True, 0, True, False, False)
 
 
 class RouteReg(uvm_reg):
@@ -142,9 +145,9 @@ class RouteReg(uvm_reg):
 
     def build(self):
         self.EN = uvm_reg_field("EN")
-        self.EN.configure(self, 1, 0, "RW", False, 0)
+        self.EN.configure(self, 1, 0, "RW", False, 0, True, False, False)
         self.PORT = uvm_reg_field("PORT")
-        self.PORT.configure(self, 1, 1, "RW", False, 0)
+        self.PORT.configure(self, 1, 1, "RW", False, 0, True, False, False)
 
 
 class RouterRegs(uvm_reg_block):
@@ -153,35 +156,38 @@ class RouterRegs(uvm_reg_block):
     regs.ROUTE[0] to regs.ROUTE[3]), and `regs` lists all ten in address
     order.
 
-    pyuvm keys a map's registers by the address as Python's hex() prints it
-    ("0x8"), and looks a register up by the string it was configured with,
-    so each address is given as hex(addr): "0x08" would raise KeyError at
-    the register's first access."""
+    The map finds a register by its address (get_reg_by_offset()) only
+    once the block is locked, so the constructor ends with lock_model().
+    Every register is added with the rights "RW": pyuvm refuses a write
+    through the model to a register added "RO", and the router takes a
+    write to ID or LEVEL and ignores it, which the bit bash checks. Each
+    field's access policy says what a write does to it."""
 
     def __init__(self, name="regs"):
         super().__init__(name)
-        self.map = uvm_reg_map("map")
-        self.map.configure(self, 0)
-        self.ID = self.add(IdReg("ID"), 0x00, "RO")
+        self.map = self.create_map("map", 0, 4, uvm_endianness_e.UVM_LITTLE_ENDIAN)
+        self.ID = self.add(IdReg("ID"), 0x00)
         self.CTRL = self.add(CtrlReg("CTRL"), 0x04)
         self.STATUS = self.add(StatusReg("STATUS"), 0x08)
         self.INT_EN = self.add(IntEnReg("INT_EN"), 0x0C)
         self.DROP_CNT = self.add(DropCntReg("DROP_CNT"), 0x10)
-        self.LEVEL = self.add(LevelReg("LEVEL"), 0x14, "RO")
+        self.LEVEL = self.add(LevelReg("LEVEL"), 0x14)
         self.ROUTE = [self.add(RouteReg(f"ROUTE{n}"), 0x20 + 4 * n) for n in range(4)]
         self.regs = [self.ID, self.CTRL, self.STATUS, self.INT_EN, self.DROP_CNT, self.LEVEL,
                      *self.ROUTE]
+        self.lock_model()
 
-    def add(self, reg, addr, rights="RW"):
-        reg.configure(self, hex(addr), "", False, False)
-        self.map.add_reg(reg, "0x0", rights)
+    def add(self, reg, addr):
+        reg.configure(self)
+        reg.build()
+        self.map.add_reg(reg, addr, "RW")
         return reg
 
     def by_addr(self, addr):
         """The register at byte address `addr`, or None for a bad address."""
         if not good_addr(addr):
             return None
-        return self.map.get_registers(as_dict=True)[hex(addr)]
+        return self.map.get_reg_by_offset(addr)
 
 
 def field_mask(f):
@@ -204,6 +210,26 @@ def reset_value(reg):
     return sum(f.get_reset() << f.get_lsb_pos() for f in reg.get_fields())
 
 
+def mirrored(reg):
+    """The mirror of reg outside its volatile fields, with 0 in their bits.
+    Use it instead of reg.get_mirrored_value(), which logs a warning on the
+    RegModel logger for every volatile field each time you call it; a
+    check here never compares those bits anyway."""
+    return sum(f.get_mirrored_value() << f.get_lsb_pos()
+               for f in reg.get_fields() if not f.is_volatile())
+
+
+def reset_mirror(regs):
+    """Put every field's mirror back at its reset value. regs.reset() does
+    that too, but it also releases the lock that a register's read() or
+    write() holds while it runs, and an operation still under way then
+    raises RuntimeError when it ends. This one leaves the locks alone, so
+    it is safe in the middle of a reset."""
+    for reg in regs.regs:
+        for f in reg.get_fields():
+            f.reset("HARD")
+
+
 # ── the adapter ──────────────────────────────────────────────────────────────
 
 class ApbRegAdapter(uvm_reg_adapter):
@@ -214,42 +240,42 @@ class ApbRegAdapter(uvm_reg_adapter):
     returns."""
 
     def reg2bus(self, rw):
-        """One ApbItem for the operation rw: rw.kind is access_e.UVM_WRITE or
-        UVM_READ, rw.addr is the address as the string the register was
-        configured with ("0x8"), and rw.data is the value to write."""
+        """One ApbItem for the operation rw: rw.kind is
+        uvm_access_e.UVM_WRITE or UVM_READ, rw.addr is the register's byte
+        address, a number, and rw.data is the value to write."""
         # Imported here, not at the top: router_agents imports pyvsc, and
         # `make regcheck` builds this file's model with the image's own
         # Python, which has no pyvsc.
         from router_agents import ApbItem
         t = ApbItem.create("reg")
-        t.write = rw.kind == access_e.UVM_WRITE
-        t.addr = int(rw.addr, 16)
+        t.write = rw.kind == uvm_access_e.UVM_WRITE
+        t.addr = rw.addr
         t.wdata = rw.data if t.write else 0
         return t
 
     def bus2reg(self, t, rw):
         """The finished transfer t, back into rw: the data written or read,
-        and the status, ERROR_RESP when the transfer ended with PSLVERR."""
-        rw.kind = access_e.UVM_WRITE if t.write else access_e.UVM_READ
+        and the status, UVM_NOT_OK when the transfer ended with PSLVERR."""
+        rw.kind = uvm_access_e.UVM_WRITE if t.write else uvm_access_e.UVM_READ
         rw.data = t.wdata if t.write else t.rdata
-        rw.status = uvm_resp_t.ERROR_RESP if t.slverr else uvm_resp_t.PASS_RESP
+        rw.status = uvm_status_e.UVM_NOT_OK if t.slverr else uvm_status_e.UVM_IS_OK
 
 
 # ── the predictor ────────────────────────────────────────────────────────────
 
 class RouterRegPredictor(uvm_subscriber):
     """The course's stand-in for SystemVerilog UVM's uvm_reg_predictor
-    (pyuvm's class of that name is empty). It subscribes to the APB monitor,
-    so the mirror follows every transfer on the bus, whoever started it:
-    the register model's own operations, and the raw transfers of Lab 04's
-    steps and Lab 05's sequence alike.
+    (pyuvm's class of that name can't be made: its constructor raises). It subscribes
+    to the APB monitor, so the mirror follows every transfer on the bus,
+    whoever started it: the register model's own operations, and the raw
+    transfers of Lab 04's steps and Lab 05's sequence alike.
 
       a write   predict(value, UVM_PREDICT_WRITE): each field takes the
                 value its access policy gives (RW the value written, W1C
                 clears the bits written as 1, WC clears, RO keeps its value)
       a read    compare the value read with the mirror outside the volatile
                 fields (reserved bits included, which must read 0, as the
-                mirror has them), then predict(value, UVM_PREDICT_DIRECT)
+                mirror has them), then predict(value, UVM_PREDICT_READ)
 
     A transfer that ended with PSLVERR, or to an address with no register,
     is skipped: there is no register to predict, and the scoreboard checks
@@ -275,12 +301,12 @@ class RouterRegPredictor(uvm_subscriber):
             return
         self.reads += 1
         dc = volatile_mask(reg)
-        want = reg.get_mirrored_value()
+        want = mirrored(reg)
         if (t.rdata | dc) != (want | dc):
             self.mismatches += 1
             self.logger.error(f"[RAL] {reg.get_name()} read {t.rdata:#x} in cycle {t.cycle}; "
                               f"the mirror holds {want:#x}")
-        reg.predict(t.rdata, kind=uvm_predict_e.UVM_PREDICT_DIRECT)
+        reg.predict(t.rdata, kind=uvm_predict_e.UVM_PREDICT_READ)
 
     def report_phase(self):
         self.logger.info(f"[RAL] {self.reads} register reads checked against the mirror, "
@@ -292,8 +318,9 @@ class RouterRegPredictor(uvm_subscriber):
 class RegSeq(uvm_sequence):
     """What the two register sequences share. They run on no sequencer: the
     map sends each operation to the APB sequencer itself. A pyuvm sequence
-    has no logger, so they report through the logger of a component, which
-    BaseTest counts; the virtual sequence passes the env's. When one ends,
+    has a logger of its own, but BaseTest counts only the errors of
+    components (and of pyuvm's RegModel logger), so they report through the
+    logger of a component; the virtual sequence passes the env's. When one ends,
     it logs one line with what it read and how many mismatches it found."""
 
     def __init__(self, name, regs, logger):
@@ -312,19 +339,19 @@ class RegSeq(uvm_sequence):
 
     async def rd(self, reg):
         """Read reg through the model; returns the value read."""
-        status, value = await reg.read(self.regs.map, path_t.FRONTDOOR, check_t.NO_CHECK)
+        status, value = await reg.read(uvm_door_e.UVM_FRONTDOOR, self.regs.map)
         self.n_reads += 1
         if reg.get_name() not in self.read_names:
             self.read_names.append(reg.get_name())
-        if status != uvm_resp_t.PASS_RESP:
+        if status != uvm_status_e.UVM_IS_OK:
             self.fail(f"reading {reg.get_name()} returned {status.name}")
         return value
 
     async def wr(self, reg, value):
         """Write value to reg through the model."""
-        status = await reg.write(value, self.regs.map, path_t.FRONTDOOR, check_t.NO_CHECK)
+        status = await reg.write(value, uvm_door_e.UVM_FRONTDOOR, self.regs.map)
         self.n_writes += 1
-        if status != uvm_resp_t.PASS_RESP:
+        if status != uvm_status_e.UVM_IS_OK:
             self.fail(f"writing {value:#x} to {reg.get_name()} returned {status.name}")
 
     async def post_body(self):
@@ -345,7 +372,7 @@ class RegResetSeq(RegSeq):
     skips it."""
 
     async def body(self):
-        self.regs.map.reset("HARD")
+        reset_mirror(self.regs)
         for reg in self.regs.regs:
             if all(f.is_volatile() for f in reg.get_fields()):
                 continue
@@ -370,18 +397,18 @@ class RegBitBashSeq(RegSeq):
     async def body(self):
         for reg in self.regs.regs:
             dc = volatile_mask(reg)
-            for k in range(reg.get_reg_size()):
+            for k in range(reg.get_n_bits()):
                 if dc >> k & 1:
                     continue
                 for _ in range(2):
-                    before = reg.get_mirrored_value()
+                    before = mirrored(reg)
                     await self.wr(reg, before ^ (1 << k))
                     # The predictor has already seen the write: the monitor
                     # reports a transfer in the cycle it completes, and
                     # write() returns at the edge after it. Take the mirror
                     # now, because once the read completes the predictor
                     # puts the value read in it.
-                    want = reg.get_mirrored_value()
+                    want = mirrored(reg)
                     got = await self.rd(reg)
                     if (got | dc) != (want | dc):
                         self.fail(f"writing a {(before >> k & 1) ^ 1} to bit {k} of {reg.get_name()} "

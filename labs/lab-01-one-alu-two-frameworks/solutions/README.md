@@ -38,9 +38,9 @@ if (t.N, t.Z) != (n, z):
 ```
 
 `build_phase` adds `n_bad_flags` and `bad_flags`, and `report_phase` adds the flag count to its
-`[SB]` line. pyuvm has no report server and no message IDs, so the two counts on that line are
-the only place the run counts value and flag mismatches apart; `BaseTest` counts every logged
-error together.
+`[SB]` line. `self.logger` is Python's `logging`, with no report server behind it and no message
+IDs, so the two counts on that line are the only place the run counts value and flag mismatches
+apart; `BaseTest` counts every logged error together.
 
 A wrong value can bring wrong flags with it, and then the vector is logged twice, once as
 `[VALUE]` and once as `[FLAGS]`. On seed 1 that happened to all 291 wrong `SUB` vectors under A01
@@ -49,9 +49,11 @@ and to 143 of the 278 wrong `NAND` vectors under A02. On A03 every value is righ
 
 ## Measured
 
-All in the course image (`asic-edu/gui-rig:2026.08`, which is `hpretl/iic-osic-tools:2026.08`
-with X11 layers added) with 2 CPUs and 3 GB, on Nov 16, 2026. "Errors" is the count `BaseTest`
-prints, every `[VALUE]`, `[FLAGS]` and `[COUNT]` message the run logged.
+All in `hpretl/iic-osic-tools:2026.11`, the image that the course image `asic-edu/gui-rig:2026.11`
+adds X11 layers to, run headless the way `scripts/ci/in-image.sh` runs it, with 2 CPUs and 3 GB,
+on Dec 7, 2026. The times under "Times" are from the 2026.08 course image on Nov 16, 2026.
+"Errors" is the count `BaseTest` prints, every `[VALUE]`, `[FLAGS]` and `[COUNT]` message the run
+logged.
 
 ### Every bug on seed 1
 

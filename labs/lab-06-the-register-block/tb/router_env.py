@@ -470,7 +470,7 @@ class RouterEnv(uvm_env):
         # model's mirror starts at the reset values.
         self.sys_mon = SysMonitor.create("sys_mon", self)
         self.regs = RouterRegs("regs")
-        self.regs.map.reset("HARD")
+        self.regs.reset("HARD")
         self.adapter = ApbRegAdapter("adapter")
         self.predictor = RouterRegPredictor.create("predictor", self)
 
@@ -486,8 +486,7 @@ class RouterEnv(uvm_env):
         # which sends each register operation through the adapter to the APB
         # agent's sequencer.
         self.sys_mon.ap.connect(self.sb.sys_imp.analysis_export)
-        self.regs.map.set_sequencer(self.apb.sqr)
-        self.regs.map.set_adapter(self.adapter)
+        self.regs.map.set_sequencer(self.apb.sqr, self.adapter)
         # TODO (Part 3): the predictor. Give it the model
         # (self.predictor.regs), and connect the APB monitor's analysis port
         # (self.apb.mon.ap) to its analysis_export, as the coverage is

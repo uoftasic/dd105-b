@@ -57,7 +57,7 @@ Does the port do what the Lab 03 testbench did, and which of this lab's bugs doe
    It ends with:
 
    ```text
-    built /foss/designs/modules/dd105-b/labs/lab-04-the-same-testbench-in-pyuvm/build/sim_build/Vtop in 2.2 s (1.9M in /foss/designs/modules/dd105-b/labs/lab-04-the-same-testbench-in-pyuvm/build/sim_build)
+    built /foss/designs/modules/dd105-b/labs/lab-04-the-same-testbench-in-pyuvm/build/sim_build/Vtop in 2.2 s (2.1M in /foss/designs/modules/dd105-b/labs/lab-04-the-same-testbench-in-pyuvm/build/sim_build)
     ccache:  Hits: 23 / 35 (65.71%)  Misses: 12 / 35 (34.29%)
    ========================================================================
     /foss/designs/modules/dd105-b/labs/lab-04-the-same-testbench-in-pyuvm/build/sim_build/Vtop is up to date.
@@ -554,8 +554,9 @@ makes them or the driver that sends them?
 
    Write the result in your table.
 
-6. You can also apply a factory override from the command line, without a test class. pyuvm 4.0.1
-   has no plusarg for this, so the base test reads one of its own, `+OVERRIDE`, and calls
+6. You can also apply a factory override from the command line, without a test class. pyuvm 5.0.0
+   reads a few plusargs for its optional SV-UVM-style reporting, such as `+UVM_VERBOSITY`, but none
+   for a factory override, so the base test reads one of its own, `+OVERRIDE`, and calls
    `uvm_factory().set_type_override_by_name()` with the two class names before it builds anything.
    Apply your override to Lab 03's test that way, on the golden router and then on B06, and time
    the first run:

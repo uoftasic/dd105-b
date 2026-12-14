@@ -16,7 +16,9 @@ for beat_src.sv, and the test that measures how long its beats wait.
 Plusargs: +MODE=coin|beat (coin), +READY_PCT=<p> (50, mode coin),
 +MAX_DELAY=<d> (12, mode beat), +ITEM=random|vsc (random: each delay from
 random.randint; vsc: from pyvsc's randomize() with the constraint
-delay <= max_delay), +NOSEQ (start no sequence on the sink), +N, +MAX_CYCLES.
+delay <= max_delay), +TRY (mode beat: the driver calls try_next_item() where
+it would call get_next_item()), +NOSEQ (start no sequence on the sink), +N,
++MAX_CYCLES.
 
 The driver changes `ready` right after a rising edge and looks at the pins
 at the falling edge in the middle of the cycle, the course's timing rule.
@@ -49,6 +51,7 @@ class SnkCfg:
         self.ready_pct = 50         # mode coin: percent of cycles `ready` is 1
         self.max_delay = 12         # mode beat: the longest delay an item may have
         self.item = "random"        # mode beat: random.randint, or pyvsc's randomize()
+        self.try_next = False       # mode beat: try_next_item() instead of get_next_item()
 
 
 class SnkItem(uvm_sequence_item):
@@ -118,7 +121,10 @@ class SnkDriver(uvm_driver):
     until the beat that item answers is taken. At the falling edge it sees
     whether a beat moves at the next edge, counts down the item's delay
     while the beat waits, and asks for the next item once the beat has gone.
-    It drives the `ready` it decided there right after the next rising edge."""
+    It drives the `ready` it decided there right after the next rising edge.
+
+    With +TRY it asks with try_next_item(), which returns at once, and holds
+    `ready` at 0 while it has no item."""
 
     def build_phase(self):
         self.dut = ConfigDB().get(self, "", "DUT")
@@ -126,6 +132,7 @@ class SnkDriver(uvm_driver):
         self.n_items = 0            # items get_next_item() returned
         self.later = []             # (called, returned) in ns, for each that returned at a later time
         self.waiting_since = None   # the time of a get_next_item() call that hasn't returned
+        self.n_empty = 0            # try_next_item() calls that returned no item
 
     async def run_phase(self):
         d, cfg = self.dut, self.cfg
@@ -146,7 +153,14 @@ class SnkDriver(uvm_driver):
                 it = None
             elif v and wait_left > 0:           # the beat waits one more cycle
                 wait_left -= 1
-            if it is None:
+            if it is None and cfg.try_next:
+                ok, it = self.seq_item_port.try_next_item()
+                if ok:
+                    self.n_items += 1
+                    wait_left = it.delay
+                else:
+                    self.n_empty += 1
+            elif it is None:
                 t0 = self.waiting_since = get_sim_time("ns")
                 it = await self.seq_item_port.get_next_item()
                 self.waiting_since = None
@@ -154,7 +168,7 @@ class SnkDriver(uvm_driver):
                 if get_sim_time("ns") != t0:
                     self.later.append((t0, get_sim_time("ns")))
                 wait_left = it.delay
-            rdy = int(wait_left == 0)
+            rdy = int(it is not None and wait_left == 0)
 
 
 class SnkMonitor(uvm_monitor):
@@ -206,6 +220,7 @@ class SinkTest(BaseTest):
         self.cfg.ready_pct = int(plusarg("READY_PCT", 50))
         self.cfg.max_delay = int(plusarg("MAX_DELAY", 12))
         self.cfg.item = plusarg("ITEM", "random")
+        self.cfg.try_next = "TRY" in cocotb.plusargs
         ConfigDB().set(None, "*", "DUT", cocotb.top)
         ConfigDB().set(None, "*", "cfg", self.cfg)
         self.snk = SnkAgent.create("snk", self)
@@ -246,7 +261,10 @@ class SinkTest(BaseTest):
             top = 40
             hist = [sum(1 for x in w if x == k) for k in range(top)] + [sum(1 for x in w if x >= top)]
             self.logger.info("[HIST] " + " ".join(f"{k}:{n}" for k, n in enumerate(hist) if n))
-        if cfg.mode == "beat":
+        if cfg.mode == "beat" and cfg.try_next:
+            self.logger.info(f"[DRV] try_next_item() returned {drv.n_items} items and "
+                             f"{drv.n_empty} times no item")
+        elif cfg.mode == "beat":
             late = ", ".join(f"called at {a:.0f} ns, returned at {b:.0f} ns" for a, b in drv.later[:3])
             now = get_sim_time("ns")
             waiting = drv.waiting_since is not None and drv.waiting_since < now

@@ -49,6 +49,13 @@ otherwise. A count is the errors that `BaseTest` counted, then the failures the 
 counted (`u_sva.n_fail`); 50 errors is a run the scoreboard stopped at its 50th error. The starter
 is the lab folder as shipped; the solution is this folder.
 
+On Dec 8, 2026 we reran part of this in `hpretl/iic-osic-tools:2026.11` (pyuvm 5.0.0, cocotb
+2.1.0, Verilator 5.054) and got the same counts, cycles and `[SB]` and `[RAL]` lines: every bug on
+seed 1, the solution's bugs on seeds 1 to 5, the starter's regression and the lab folder's with
+these files, the hunts and the first two probes below. We didn't rerun the starter on seeds 2 to
+5, the `make seeds` rows, this folder's own regression, `make check` or the third probe, and the
+times are all from Nov 17.
+
 ### Every bug on seed 1
 
 `make check-all` (`BUG_LIST` is all 15), with the golden router `ok` every time. The Lab 06 column

@@ -39,9 +39,9 @@ the check refuses a testbench that reads it.
 ────────────────────────────────────────────────────────────────────────────
 THE REGISTER MODEL FIRST
 ────────────────────────────────────────────────────────────────────────────
-pyuvm raises AssertionError for a register model that is wrong (two fields
-that overlap), and an AssertionError is how a check says the design is wrong.
-So in a lab that sets REG_MODEL, the model is built on its own, outside the
+pyuvm logs an error for a register model that is wrong (two fields that
+overlap), and BaseTest turns a logged error into the AssertionError with which
+a check says the design is wrong. So in a lab that sets REG_MODEL, the model is built on its own, outside the
 simulator (regcheck.py), before any run is graded, and a model that doesn't
 build stops the check with its own message.
 """
@@ -233,8 +233,8 @@ def build_or_say_so(lab):
     for l in out.splitlines()[-8:]:
         print(f"   {l}")
     print(" VERDICT: FAIL -- the register model doesn't build, so nothing was graded.")
-    print("   pyuvm raises AssertionError for a model that is wrong, and a run with")
-    print("   one would read as a caught bug. Fix the model, then ask again:")
+    print("   pyuvm logs an error for a model that is wrong, and a run with one")
+    print("   would read as a caught bug. Fix the model, then ask again:")
     print("   `make regcheck` builds it on its own, in a second.")
     print(RULE)
     return False

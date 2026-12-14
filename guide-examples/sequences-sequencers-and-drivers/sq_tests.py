@@ -47,7 +47,7 @@ class SqTwoTest(SqBaseTest):
     async def body(self):
         a = cocotb.start_soon(AluRandSeq("a", n=2).start(self.env.agt.sqr))
         b = cocotb.start_soon(AluRandSeq("b", n=2).start(self.env.agt.sqr))
-        await Combine(a, b)
+        await Combine(a.complete, b.complete)
 
 
 @pyuvm.test()

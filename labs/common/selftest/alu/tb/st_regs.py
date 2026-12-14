@@ -2,13 +2,15 @@
 SELFTEST FIXTURES -- register models for regcheck.py, each broken in one way
 except GoodRegs. Not course material.
 
-    OverlapRegs   two fields of one register overlap: pyuvm raises AssertionError
-    ZeroAddrRegs  a register configured at "0x00", which pyuvm's map keys as "0x0",
-                  so its first access would raise KeyError
+    OverlapRegs   two fields of one register overlap: pyuvm logs an error
+    UnlockedRegs  never calls lock_model(), so the map finds no register by
+                  its address
+    SameAddrRegs  two registers added at one address: pyuvm logs a warning
+                  when the block is locked
     GoodRegs      builds
 """
 
-from pyuvm import uvm_reg, uvm_reg_block, uvm_reg_field, uvm_reg_map
+from pyuvm import uvm_endianness_e, uvm_reg, uvm_reg_block, uvm_reg_field
 
 
 class _Reg(uvm_reg):
@@ -20,7 +22,7 @@ class _Reg(uvm_reg):
     def build(self):
         for fname, lsb, size in self.FIELDS:
             f = uvm_reg_field(fname)
-            f.configure(self, size, lsb, "RW", False, 0)
+            f.configure(self, size, lsb, "RW", False, 0, True, False, False)
             setattr(self, fname, f)
 
 
@@ -29,15 +31,19 @@ class _OverlapReg(_Reg):
 
 
 class _Block(uvm_reg_block):
-    REG, ADDR = _Reg, "0x4"
+    REG, ADDRS, LOCK = _Reg, (0x4,), True
 
     def __init__(self, name="st_regs"):
         super().__init__(name)
-        self.map = uvm_reg_map("map")
-        self.map.configure(self, 0)
-        self.R = self.REG("R")
-        self.R.configure(self, self.ADDR, "", False, False)
-        self.map.add_reg(self.R, "0x0", "RW")
+        self.map = self.create_map("map", 0, 4, uvm_endianness_e.UVM_LITTLE_ENDIAN)
+        for n, addr in enumerate(self.ADDRS):
+            r = self.REG(f"R{n}" if n else "R")
+            r.configure(self)
+            r.build()
+            self.map.add_reg(r, addr, "RW")
+            setattr(self, r.get_name(), r)
+        if self.LOCK:
+            self.lock_model()
 
 
 class GoodRegs(_Block):
@@ -48,5 +54,9 @@ class OverlapRegs(_Block):
     REG = _OverlapReg
 
 
-class ZeroAddrRegs(_Block):
-    ADDR = "0x00"
+class UnlockedRegs(_Block):
+    LOCK = False
+
+
+class SameAddrRegs(_Block):
+    ADDRS = (0x4, 0x4)

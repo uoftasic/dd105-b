@@ -8,8 +8,8 @@ Course site: <https://uoftasic.com/dd105-b/> · Education hub: <https://edu.uoft
 DD105-B is the pyuvm version of [DD105-A](https://uoftasic.com/dd105-a/), and comes after
 [DD104](https://uoftasic.com/dd104/). It has the same router, the same fifteen planted bugs, the
 same seven labs in the same order, and a capstone and rubric like DD105-A's. The testbenches are
-Python: pyuvm 4.0.1 on cocotb 2.0.1, with pyvsc 1.1.0 for constrained random and cocotb-coverage 2.0
-for functional coverage, on Verilator 5.050. The only SystemVerilog a student writes is the
+Python: pyuvm 5.0.0 on cocotb 2.1.0, with pyvsc 1.1.0 for constrained random and cocotb-coverage 2.0
+for functional coverage, on Verilator 5.054. The only SystemVerilog a student writes is the
 assertions in Labs 05 and 07.
 
 This repository is being built. The shared build, the graders, the reference environment, CI,
@@ -19,8 +19,8 @@ describes `mod add dd105-b` without quoting what it prints.
 
 ## Quick start
 
-Everything runs in the team workbench image `hpretl/iic-osic-tools:2026.08` (Verilator 5.050,
-cocotb 2.0.1, pyuvm 4.0.1, Python 3.12). pyvsc and cocotb-coverage aren't in the image; `make venv`
+Everything runs in the team workbench image `hpretl/iic-osic-tools:2026.11` (Verilator 5.054,
+cocotb 2.1.0, pyuvm 5.0.0, Python 3.12). pyvsc and cocotb-coverage aren't in the image; `make venv`
 puts them in a venv once (about 12 s and 37 MB), in your workspace under `/foss/designs` when it's
 writable and otherwise in the clone.
 
@@ -29,7 +29,7 @@ From a clone of this repo, with Docker and the image:
 ```bash
 git clone https://github.com/uoftasic/dd105-b.git
 cd dd105-b
-export IMAGE=hpretl/iic-osic-tools@sha256:3c371645b19c6f6564dc8c7b21e39ad1c1833d274fe5b85639afe1ba9d7987e7
+export IMAGE=hpretl/iic-osic-tools@sha256:bc8a36ad88a3c9a8edf24cb4fa97141aaa570e1243be50b28eb90f980498e380
 scripts/ci/in-image.sh make -C labs/ref venv        # once
 scripts/ci/in-image.sh make -C labs/ref check-all   # the reference environment against all 15 bugs
 ```

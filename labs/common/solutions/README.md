@@ -86,14 +86,16 @@ with a reset, and the model expects `in_ready` low after it.
 
 ## Verilator notes
 
-These came up while writing the testbenches, in the course image (Verilator 5.050):
+These came up while writing the testbenches. We reran both in the course image on Dec 7, 2026
+(Verilator 5.054):
 
-- `--trace-fst` doesn't build: Verilator's FST writer includes `lz4.h`, and the image has only the
-  lz4 runtime library (`liblz4.so.1`), no header. The makefile traces VCD with `--trace` and
-  converts it with `vcd2fst`.
+- `smoke/Makefile` traces VCD with `--trace` and converts it with `vcd2fst`. `--trace-fst` would
+  write FST directly, but Verilator's FST writer includes `lz4.h`, which the 2026.08 image didn't
+  have. The 2026.11 image has it, and there `tb_smoke.sv` builds and runs with `--trace-fst`.
 - Two nonblocking assignments to the same signal in the same time step, from two statements
   separated by a timing control, are committed in source order instead of the order they ran. A
   task `x <= 1; @(posedge clk); x <= 0;` called twice in a row leaves `x` low for the second call.
-  `verilator_nba_repro.sv` gives `a high at 1 of 3 edges` on Verilator and `3 of 3` on Icarus 14.0. A
-  clocking-block drive, a blocking assignment 1 ns after the edge, and dropping the trailing
-  `x <= 0` all give 3 of 3. Both testbenches here drive with blocking assignments 1 ns after the edge.
+  `verilator_nba_repro.sv` gives `a high at 1 of 3 edges` on Verilator 5.054, as it did on 5.050,
+  and `3 of 3` on Icarus 14.0. A clocking-block drive, a blocking assignment 1 ns after the edge,
+  and dropping the trailing `x <= 0` all gave 3 of 3 on 5.050. Both testbenches here drive with
+  blocking assignments 1 ns after the edge.

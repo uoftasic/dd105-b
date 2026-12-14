@@ -27,7 +27,10 @@ them.
 A sequence is an object too, not a component. Its class derives from `uvm_sequence`, and its
 `body()` coroutine makes the items and sends them. A test makes a sequence when it needs one, sets
 its knobs, and runs it with `await seq.start(sequencer)`, which returns when `body()` has finished.
-A pyuvm sequence has no logger of its own. The example's sequences print their lines with
+In pyuvm 5 a sequence has a `logger`, as every `uvm_object` does, but that logger has no handler.
+An `info()` line sent to it is thrown away, and a warning or an error comes out as bare text, with
+no time and no name, through Python's fallback handler. `BaseTest` doesn't count those errors,
+because it counts only what the components log. So the example's sequences print their lines with
 `print()`, and the register sequences in the course's reference testbench,
 [`labs/ref`](https://github.com/uoftasic/dd105-b/tree/main/labs/ref), report through a component's
 logger.
@@ -152,10 +155,10 @@ order that their `start_item()` calls arrived, whichever sequence made them, and
 again only after its last item is done. So whenever an item finishes, the other sequence's request
 has been waiting longer than the new one from the sequence that just finished, and the other
 sequence goes next. A sequence that you start on a sequencer that's already busy therefore takes
-turns with the one running there, item by item. That order is the only one that pyuvm 4.0.1's sequencer has.
-SystemVerilog UVM's sequencer has arbitration modes, priorities and locks, and pyuvm's source has
-none of them. Lab 05 starts a sequence that runs for the whole test on each output agent, so
-another sequence started on one of those sequencers would take turns with it.
+turns with the one running there, item by item. That order is the only one that pyuvm 5.0.0's
+sequencer has. SystemVerilog UVM's sequencer has arbitration modes, priorities and locks, and
+pyuvm's source has none of them. Lab 05 starts a sequence that runs for the whole test on each
+output agent, so another sequence started on one of those sequencers would take turns with it.
 
 ## Sequences that start sequences
 
@@ -207,12 +210,17 @@ fills in the item's `rdata` before it calls `item_done()`, and `start()` doesn't
 
 ## get_next_item() and item_done()
 
-A SystemVerilog UVM driver can call `try_next_item()`, which returns at once, with no item, when
-none is waiting. pyuvm 4.0.1's `seq_item_port` has no `try_next_item()`. The only call it has that
-gets an item is `get_next_item()`, and that call waits until there is one. So a driver that must act
-in every cycle, whether or not an item has arrived, needs a sequence that always has the next item
-ready. The sink driver that you finish in Lab 05, Part 3 is one of these. Lab 05's base test
-starts a `SinkSeq` on each sink, and that sequence never ends.
+`get_next_item()` waits until there is an item. A SystemVerilog UVM driver can call
+`try_next_item()` instead, which returns at once, with no item, when none is waiting, and pyuvm 5's
+`seq_item_port` has one too. It returns `(True, item)`, or `(False, None)` when no item is
+waiting. It doesn't wait for `finish_item()`, though, so it hands the driver the item
+before the sequence has set the item's fields, and the driver sees the values that the item was
+made with. [Reactive agents and backpressure](reactive-agents-and-backpressure.md#a-driver-that-cant-wait)
+shows what that does to a driver that reads the item at once. The course's drivers use
+`get_next_item()`, so a driver that must act in every cycle, whether or not an item has arrived,
+needs a sequence that always has the next item ready. The sink driver that you finish in Lab 05,
+Part 3 is one of these. Lab 05's base test starts a `SinkSeq` on each sink, and that sequence never
+ends.
 
 A driver must also call `item_done()` before it asks for the next item. `SqDoubleGetTest` has a
 driver that calls `get_next_item()` twice without calling `item_done()` in between, and pyuvm
@@ -275,7 +283,7 @@ of the other three runs took 1.88 s.
 ## Further reading
 
 pyuvm's sequences are in its source,
-[`s14_15_python_sequences.py` at 4.0.1](https://github.com/pyuvm/pyuvm/blob/4.0.1/pyuvm/s14_15_python_sequences.py).
+[`_s14_15_python_sequences.py` at 5.0.0](https://github.com/pyuvm/pyuvm/blob/5.0.0/src/pyuvm/_s14_15_python_sequences.py).
 Its comments sketch both sides of the handshake: a driver's loop that calls `get_next_item()` and
 `item_done()`, and a sequence's `body()` that calls `start_item()` and `finish_item()`.
 ChipVerify's walkthrough builds the same pieces in SystemVerilog UVM, for a register block that it
@@ -285,12 +293,13 @@ calls `reg_block`:
 [UVM Driver](https://www.chipverify.com/uvm/uvm-driver).
 
 - [Using get_next_item()](https://www.chipverify.com/uvm/uvm-using-get-next-item), for the handshake
-  in more detail. It also covers `try_next_item()`, which pyuvm 4.0.1 doesn't have.
+  in more detail. It also covers `try_next_item()`. pyuvm 5's returns the item before the
+  sequence's `finish_item()`, where SystemVerilog UVM's waits for it.
 - [How to execute sequences via start()](https://www.chipverify.com/uvm/how-to-execute-sequences-via-start-method),
   for the hooks around `body()`. pyuvm's `start()` takes only the sequencer and a flag for whether
   to call `pre_body()` and `post_body()`, with no parent sequence or priority.
 - [UVM Sequence Arbitration](https://www.chipverify.com/uvm/uvm-sequence-arbitration) describes
-  arbitration modes that pyuvm 4.0.1's sequencer doesn't have; it hands out items in the order they
+  arbitration modes that pyuvm 5.0.0's sequencer doesn't have; it hands out items in the order they
   were asked for.
 
 Next: [Monitors, analysis ports and scoreboards](monitors-analysis-ports-and-scoreboards.md).

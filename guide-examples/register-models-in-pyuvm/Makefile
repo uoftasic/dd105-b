@@ -5,7 +5,7 @@
 #   make run TEST=RegMirrorTest                       the mirror, with the predictor
 #   make run TEST=RegMirrorTest PLUSARGS=+PREDICT=none
 #   make run TEST=RegMirrorTest PLUSARGS=+PREDICT=auto
-#   make run TEST=RegPredictTest                      the four kinds of predict()
+#   make run TEST=RegPredictTest                      the three kinds of predict()
 #   make run TEST=RegQuirksTest
 #   make regcheck                                     build the model outside the simulator
 #

@@ -51,7 +51,7 @@ known before it checks any lab.
 **Use the course's image, pinned by digest.** A tag can be moved to another image, while a digest
 names exactly one, so pinning the digest makes CI run the same tool versions that every expected
 output on the course's pages came from. DD105-A pins
-`hpretl/iic-osic-tools@sha256:3c371645…` in the workflow's `env`, and PCB101 keeps
+`hpretl/iic-osic-tools@sha256:bc8a36ad…` in the workflow's `env`, and PCB101 keeps
 `kicad/kicad:10.0.5@sha256:182c8005…` in `labs/common/kicad-image.txt`, which its wrapper reads.
 
 **Run the image the way students do.** Use `docker run` from a script rather than the job's

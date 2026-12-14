@@ -1,9 +1,11 @@
-     -.--ns INFO     gpi                                ..mbed/gpi_embed.cpp:93   in _embed_init_python              Using Python 3.12.4 interpreter at .venv/bin/python
-     -.--ns INFO     gpi                                ../gpi/GpiCommon.cpp:79   in gpi_print_registered_impl       VPI registered
-     0.00ns INFO     cocotb                             Running on Verilator version 5.050 2026-07-01
-     0.00ns INFO     cocotb                             Seeding Python random module with supplied seed 1
-     0.00ns INFO     cocotb                             Initialized cocotb v2.0.1 from /usr/local/lib/python3.12/dist-packages/cocotb
-     0.00ns INFO     cocotb                             Running tests
+     -.--ns INFO     gpi                                ../gpi/GpiCommon.cpp:242  in gpi_load_users                  Loaded entry library: '/usr/lib/x86_64-linux-gnu/libpython3.12.so.1.0'
+     -.--ns INFO     gpi                                ../gpi/GpiCommon.cpp:233  in gpi_load_users                  Running entry func 'initialize' from loaded library '/usr/local/lib/python3.12/dist-packages/cocotb/simulator.cpython-312-x86_64-linux-gnu.so'
+     -.--ns INFO     pygpi                              ..ib/pygpi/embed.cpp:114  in initialize                      Using Python 3.12.12 interpreter at .venv/bin/python
+     -.--ns INFO     gpi                                ../gpi/GpiCommon.cpp:74   in gpi_print_registered_impl       GPI: VPI support registered
+     0.00ns INFO     cocotb.initialize                  Seeding Python random module with 1
+     0.00ns INFO     cocotb.initialize                  Initialized cocotb v2.1.0 from /usr/local/lib/python3.12/dist-packages/cocotb
+     0.00ns INFO     cocotb.initialize                  Running on Verilator version 5.054 2026-11-01
+     0.00ns INFO     cocotb.regression                  Running tests
      0.00ns INFO     cocotb.regression                  running test_st.StFixedTest (1/1)
                                                             Sends ADD 01 02 three hundred times: ok on golden, MISSED on B01.
 DD105-BUG: B01 enabled
@@ -12,8 +14,8 @@ DD105-B BaseTest: 0 errors logged, 0 assertion failures (u_sva.n_fail)
   6060.00ns INFO     cocotb.regression                  **************************************************************************************
                                                         ** TEST                          STATUS  SIM TIME (ns)  REAL TIME (s)  RATIO (ns/s) **
                                                         **************************************************************************************
-                                                        ** test_st.StFixedTest            PASS        6060.00           0.04     149016.71  **
+                                                        ** test_st.StFixedTest            PASS        6060.00           0.04     158203.25  **
                                                         **************************************************************************************
-                                                        ** TESTS=1 PASS=1 FAIL=0 SKIP=0               6060.00           0.09      68221.48  **
+                                                        ** TESTS=1 PASS=1 FAIL=0 SKIP=0               6060.00           0.04     156682.08  **
                                                         **************************************************************************************
-- :0: Verilog $finish
+- (null):0: Verilog $finish

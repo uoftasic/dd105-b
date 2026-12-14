@@ -30,8 +30,8 @@ TESTS         := RouterTest RouterLab06Test RouterLab05Test RouterSinkTest Route
 BUG_LIST      := B01 B02 B03 B04 B14
 BUG_CATALOGUE := ../common/bugs.py
 # The register model, which the graders build on its own before any verdict
-# (labs/common/regcheck.py): pyuvm reports a wrong model with AssertionError,
-# which a run would count as a check that fired.
+# (labs/common/regcheck.py): pyuvm logs an error on its RegModel logger for a
+# wrong model, which BaseTest would count as a check that fired.
 REG_MODEL     := tb/router_ral.py:RouterRegs
 # The packets are pyvsc objects and the coverage is cocotb-coverage's.
 NEEDS_VENV    := 1

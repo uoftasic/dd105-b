@@ -18,8 +18,8 @@ what they read.
 import random
 
 import cocotb
-from cocotb.triggers import ClockCycles, Lock
-from pyuvm import check_t, path_t, uvm_resp_t, uvm_sequence
+from cocotb.triggers import ClockCycles
+from pyuvm import uvm_door_e, uvm_sequence, uvm_status_e
 
 from apb_agent import ApbRawSeq
 from router_common import plusarg
@@ -77,28 +77,20 @@ class RouterVseq(uvm_sequence):
         await ResetSeq("reset", n).start(self.env.sys.sqr)
 
     # ── registers ───────────────────────────────────────────────────────────
-    def _lock(self, name):
-        """pyuvm raises UVMFatalError for two operations on one register at
-        once, where SystemVerilog UVM makes the second wait; a lock per
-        register makes it wait here."""
-        locks = self.env.__dict__.setdefault("reg_locks", {})
-        if name not in locks:
-            locks[name] = Lock()
-        return locks[name]
-
+    # Two operations on one register at once take turns: pyuvm 5 holds a
+    # lock per register for the whole of each read() and write(), as
+    # SystemVerilog UVM does.
     async def wr(self, name, value):
         reg = getattr(self.regs, name)
-        async with self._lock(name):
-            status = await reg.write(value, self.regs.map, path_t.FRONTDOOR, check_t.NO_CHECK)
-        if status != uvm_resp_t.PASS_RESP:
-            self.logger.error(f"[VSEQ] writing {value:#x} to {name} returned {status}")
+        status = await reg.write(value, uvm_door_e.UVM_FRONTDOOR, self.regs.map)
+        if status != uvm_status_e.UVM_IS_OK:
+            self.logger.error(f"[VSEQ] writing {value:#x} to {name} returned {status.name}")
 
     async def rd(self, name):
         reg = getattr(self.regs, name)
-        async with self._lock(name):
-            status, value = await reg.read(self.regs.map, path_t.FRONTDOOR, check_t.NO_CHECK)
-        if status != uvm_resp_t.PASS_RESP:
-            self.logger.error(f"[VSEQ] reading {name} returned {status}")
+        status, value = await reg.read(uvm_door_e.UVM_FRONTDOOR, self.regs.map)
+        if status != uvm_status_e.UVM_IS_OK:
+            self.logger.error(f"[VSEQ] reading {name} returned {status.name}")
         return value
 
     async def rd_all(self):

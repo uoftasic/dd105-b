@@ -31,11 +31,11 @@ All three are Python, so swapping them rebuilds nothing.
 
 | Part | Where | Change |
 |---|---|---|
-| 2 | `StatusReg`, `DropCntReg`, `LevelReg`, `RouteReg` | `STATUS.*` `W1C`, volatile; `DROP_CNT.*` `WC`, volatile; `LEVEL.*` `RO`, volatile; `ROUTEn.EN` and `ROUTEn.PORT` `RW`, not volatile; widths and positions from the register map, configured from bit 0 up; every reset value 0 |
-| 2 | `ApbRegAdapter` | `reg2bus()`: `write` from `rw.kind`, `addr` is `int(rw.addr, 16)`, `wdata` is `rw.data` for a write and 0 for a read. `bus2reg()`: `kind`, `data` (`wdata` for a write, `rdata` for a read), and `ERROR_RESP` when `slverr` is 1, otherwise `PASS_RESP` |
-| 2 | `RegResetSeq.body()` | `map.reset("HARD")`, then every register with a field that isn't volatile read and compared with `reset_value()` outside `volatile_mask()` |
+| 2 | `StatusReg`, `DropCntReg`, `LevelReg`, `RouteReg` | `STATUS.*` `W1C`, volatile; `DROP_CNT.*` `WC`, volatile; `LEVEL.*` `RO`, volatile; `ROUTEn.EN` and `ROUTEn.PORT` `RW`, not volatile; widths and positions from the register map; every reset value 0; the last three arguments `True, False, False` |
+| 2 | `ApbRegAdapter` | `reg2bus()`: `write` from `rw.kind`, `addr` is `rw.addr` (an `int`), `wdata` is `rw.data` for a write and 0 for a read. `bus2reg()`: `kind`, `data` (`wdata` for a write, `rdata` for a read), and `status` `uvm_status_e.UVM_NOT_OK` when `slverr` is 1, otherwise `UVM_IS_OK` |
+| 2 | `RegResetSeq.body()` | `reset_mirror(self.regs)`, then every register with a field that isn't volatile read and compared with `reset_value()` outside `volatile_mask()` |
 | 2 | `RouterLab06Vseq.body()` | `RegResetSeq` started on the model, reporting through the env's logger |
-| 3 | `RouterRegPredictor.write()` | skip `slverr` and addresses with no register; a write: `predict(wdata, UVM_PREDICT_WRITE)`; a read: compare with the mirror outside the volatile fields, then `predict(rdata, UVM_PREDICT_DIRECT)` |
+| 3 | `RouterRegPredictor.write()` | skip `slverr` and addresses with no register; a write: `predict(wdata, UVM_PREDICT_WRITE)`; a read: compare with the mirror outside the volatile fields, then `predict(rdata, UVM_PREDICT_READ)` |
 | 3 | `RegBitBashSeq.body()` | for every bit outside `volatile_mask()`, twice: write the mirror with that bit flipped, take the mirror, read, compare |
 | 3 | `RouterEnv.connect_phase()` | `predictor.regs = regs`; `apb.mon.ap` connected to `predictor.analysis_export` |
 | 3 | `RouterLab06Vseq.body()` | `RegBitBashSeq`; raw `route(0, 1, 0)`, `route(1, 1, 1)`, `route(2, 0, 1)`, `route(3, 1, 1)`, `ctrl(1)`; `check_reg()` on `CTRL` and the four `ROUTEn` |
@@ -52,6 +52,12 @@ All in the course image (`asic-edu/gui-rig:2026.08`, which is `hpretl/iic-osic-t
 with X11 layers added) with 2 CPUs and 3 GB, on Nov 17, 2026, `RouterTest` unless a row says
 otherwise. A count is the errors that `BaseTest` counted, then the failures the bound assertions
 counted (`u_sva.n_fail`); 50 errors is a run the scoreboard stopped at its 50th error.
+
+On Dec 8, 2026 we reran part of this in `hpretl/iic-osic-tools:2026.11` (pyuvm 5.0.0, cocotb
+2.1.0, Verilator 5.054) and got the same counts, cycles and `[SB]` and `[RAL]` lines: every bug on
+seed 1, the solution's `make seeds` on seeds 1 to 5, the starter's `make check` and the probes
+below. We didn't rerun the lab's own bugs on seeds 2 to 5, seeds 6 to 10, the `RouterLab06Test`
+seeds, the solution's `make check` or the regression, and the times are all from Nov 17.
 
 ### Every bug on seed 1
 
@@ -176,15 +182,17 @@ Probe builds, not shipped, behind claims on the page:
 |---|---|
 | `RegResetSeq` run after `RouterInjectTest`'s steps, golden | `FAIL: 4 errors`: `CTRL` and `ROUTE0` read `0x1`, each reported by the predictor and by `RegResetSeq` (Part 2, step 7) |
 | the setup of Part 3, step 2 written through the model (`wr_reg()`), no predictor | `FAIL: 5 errors`, the same five `check_reg` errors as the raw writes (Part 3, step 2): pyuvm doesn't update the mirror after its own write |
-| the predictor with `UVM_PREDICT_READ` after a read | the golden router `ok`, `5 of 5 caught.` with the same counts: nothing in this testbench compares a volatile field (Part 3, step 1) |
-| `STATUS`'s fields configured from bit 2 down | `make regcheck`: `the model doesn't build: AssertionError: STATUS -- _add_field:                 Fields FULL overlap                 with field                 OVERSIZE`; `make check`: `BROKEN  the register model` and `VERDICT: FAIL -- the register model doesn't build, so nothing was graded.` (Part 2, step 2) |
+| the predictor with `UVM_PREDICT_DIRECT` after a read | the golden router `ok`, `5 of 5 caught.` with the same counts, and 618 `RegModel` warnings `Trying to predict value of register '...' while it is being accessed`, each a skipped prediction; nothing failed because each of those reads returned what the mirror already held outside the volatile fields (Part 3, step 1) |
+| `OVERSIZE` configured at bit 1, over `FULL` | `make regcheck`: `the model doesn't build: pyuvm logged 1 error, the first: Field FULL overlaps field OVERSIZE in register STATUS`; `make check`: `BROKEN  the register model` and `VERDICT: FAIL -- the register model doesn't build, so nothing was graded.`; `make run`: `FAIL: 1 error, 0 assertions`, the first `Field FULL overlaps field OVERSIZE in register STATUS` (Part 2, step 2) |
 | the bit bash taking the mirror after the read | the golden router `ok`, with `[RegBitBashSeq] 582 writes and 582 reads of 10 registers (ID, CTRL, STATUS, INT_EN, DROP_CNT, LEVEL, ROUTE0, ROUTE1, ROUTE2, ROUTE3); 0 mismatches`; B03 caught with 2 errors, both the predictor's, instead of 4 (Part 3, step 5) |
 
-The pyuvm 4.0.1 source agrees with the probes: `uvm_reg_field.predict_read()` returns the reset
-value for `W1C`, `WC` and 12 other policies; the map predicts after a register's `write()` or
-`read()` only when the module global `enable_auto_predict` is set, and it is `False`; and
-`uvm_reg._add_field()` compares a field's lowest bit with the highest bit of the field added just
-before it.
+The pyuvm 5.0.0 source agrees with the probes (the files and lines are pyuvm's, as
+`docs/reference/pyuvm-register-api.md` cites them): a register skips a `UVM_PREDICT_DIRECT` while
+its own `read()` or `write()` is under way, with a warning (`uvm_reg.py:867-872`); a field's read
+rule takes the value read for `RO`, `RW`, `W1C` and `WC` (`uvm_reg_field.py:751-767`); the map
+predicts after the model's own operations only after `set_auto_predict(True)`, and auto-predict is
+off by default (`uvm_reg_map.py:258-259`, `867-879`); and a register keeps its fields sorted by
+their lowest bit and logs an error for two that overlap (`uvm_reg.py:187-222`).
 
 ## Times
 
@@ -240,15 +248,18 @@ from it:
   on the golden router), then the predictor, then the bit bash. DD105-A's bit bash passed on the
   golden router with no predictor connected (A's Part 3, step 3); this lab's bit bash compares
   with the mirror, which only the predictor moves (the `wr_reg()` probe above).
-- **`make predict`** (`src/predict.py`) is new: it builds the student's model outside the
-  simulator and prints what each kind of `predict()` does to four registers' mirrors, which is
-  where the page meets `UVM_PREDICT_READ` on `W1C` and `WC` fields.
+- **`make predict`** (`src/predict.py`) is new: it builds the student's model outside the simulator
+  and prints what each kind of `predict()` does to four registers' mirrors, which is where the lab
+  page (Part 3, step 1) asks which kind the predictor should use after a read. Outside the simulator
+  `UVM_PREDICT_READ` and `UVM_PREDICT_DIRECT` give the same mirror, so the page's answer explains
+  what differs while a register's own operation is on the bus.
 - **"Nothing was checked."** Lab 05's scoreboard failed a test in which no output beat matched;
   this one fails a test in which no beat matched and no register was read, because a register
   test checks its reads. DD105-A's Lab 06 made the same change.
-- **No back door.** pyuvm raises `UVMNotImplemented` for a back-door access (the course design
-  measured it, and the map's source raises it), so DD105-A's Part 6 isn't here, and nothing on
-  the page reads the register flip-flops through cocotb.
+- **No back door.** pyuvm 5.0.0 raises `NotImplementedError` for a back-door `read()` or
+  `write()`, `peek()` and `poke()` (`docs/reference/pyuvm-register-api.md` shows each), so
+  DD105-A's Part 6 isn't here, and nothing on the page reads the register flip-flops through
+  cocotb.
 - **`RegSeq.post_body()`** logs one line per sequence, `[RegResetSeq] 0 writes and 7 reads of 7
   registers (...)`, which the page greps where DD105-A's grepped UVM's `Verifying reset value`
   lines.
@@ -264,14 +275,17 @@ What the Lab 07 builder needs to know about this code:
 - There is still no reset driver; `RouterBaseTest` resets the router once, at time 0. The
   scoreboard's `write_sys()` resets only its `STATUS` and `INT_EN` model in a reset cycle, and
   nothing throws away expected beats, pending route writes or drop counts. The predictor has no
-  reset input; the env calls `regs.map.reset("HARD")` once, when it builds the model.
+  reset input; the env calls `regs.reset("HARD")` once, when it builds the model.
 - `RouterTest` runs `RouterLab06Vseq` first, then `RouterInjectTest`'s steps, then
   `RouterLab05Vseq`. `RouterLab06Vseq` draws 8 values from `random`, all in Part 5's 9-beat
   packet; a sequence added last draws after everything above.
 - `RouterLab06Vseq` leaves `INT_EN` at `0b111`, so `irq` is the OR of `STATUS` from then on, and
   nothing clears `STATUS` after it.
-- The register helpers in `RouterBaseVseq` (`wr_reg`, `rd_reg`, `check_reg`, `rd_all_regs`) take a
-  `cocotb.triggers.Lock` per register, kept on the env. `RegSeq` reports through the logger it is
-  given; the virtual sequences give it the env's.
+- The register helpers in `RouterBaseVseq` (`wr_reg`, `rd_reg`, `check_reg`, `rd_all_regs`) take no
+  lock of their own: pyuvm 5 holds a lock for a register while each `read()` or `write()` on it
+  runs, so a second operation on the same register waits. `reset_mirror(regs)` resets the mirror
+  field by field and leaves those locks alone; `regs.reset()` would release them, and an operation
+  still under way would then raise `RuntimeError`. `RegSeq` reports through the logger it is given;
+  the virtual sequences give it the env's.
 - The scoreboard reads `STATUS` as it was in the cycle before a read completes, and keeps
   `status_in` for the last 8 cycles.

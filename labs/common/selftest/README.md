@@ -12,11 +12,12 @@ DD104 shipped one, and it told a student `3 of 3 ALU bugs caught` about a testbe
 `NameError` on every core.
 
 A pyuvm run can go wrong without failing its test, in ways a plain cocotb test can't. `self.logger.error()` fails nothing,
-so a scoreboard can log a thousand mismatches in a test that passes; pyuvm raises `AssertionError`
-for a register model that is wrong, which reads exactly like a check; and Verilator stops a run at
-its first failed assertion unless the error limit is raised. `../verdict.py` is the one place that
-tells a check that fired from a run that broke, and `../dd105b_base.py`'s `BaseTest` is what turns a
-logged error into a failing test. This folder checks that both still work.
+so a scoreboard can log a thousand mismatches in a test that passes; pyuvm logs an error for a
+register model that is wrong, and `BaseTest` counts it, so it reads exactly like a check; and
+Verilator stops a run at its first failed assertion unless the error limit is raised.
+`../verdict.py` is the one place that tells a check that fired from a run that broke, and
+`../dd105b_base.py`'s `BaseTest` is what turns a logged error into a failing test. This folder
+checks that both still work.
 
 ## Files
 
@@ -27,11 +28,11 @@ logged error into a failing test. This folder checks that both still work.
 | `alu/rtl/st_alu.sv` | the ALU, with `st_bug_pkg::bug_id` set the way the router's faulty build sets its own, and a `DD105-BUG: <id> enabled` line that `alu/Makefile` checks through `BUG_CONFIRM` |
 | `alu/tb/st_sva.sv` | an assertion bound to the ALU, with its counter `n_fail`; the only check on the zero flag, so bug B02 can only be caught by an assertion |
 | `alu/tb/test_st.py` | the environment and the fixture tests; each test's docstring names the verdict it must provoke |
-| `alu/tb/st_regs.py` | three register models for `regcheck.py`: one whose fields overlap, one with a register at `"0x00"`, and one that builds |
+| `alu/tb/st_regs.py` | four register models for `regcheck.py`: one whose fields overlap, one whose block is never locked, one with two registers at one address, and one that builds |
 | `alu/tb/test_broken.py` | a test module that doesn't import |
 | `alu/cheat/test_cheat.py` | a test that reads `+BUG` and `st_bug_pkg.bug_id`; never run |
 | `alu/broken/st_syntax_error.sv` | a file that does not compile |
-| `logs/<scenario>/` | `run.log`, `results.xml` and `exit_status` from a real run of each scenario, recorded in `asic-edu/gui-rig:2026.08` |
+| `logs/<scenario>/` | `run.log`, `results.xml` and `exit_status` from a real run of each scenario, recorded in `hpretl/iic-osic-tools:2026.11` |
 
 ## The fixtures
 
@@ -50,7 +51,7 @@ logged error into a failing test. This folder checks that both still work.
 | `StNoSuperTest` | overrides the two phases that install the error counter, without `super()` | BROKEN (`BaseTestNotSetUp`) | |
 | `StFinalNoSuperTest` | overrides `final_phase` without `super()` | | BROKEN (no BaseTest line), though errors were logged |
 | `StRegModelTest` | builds a register model whose fields overlap | FAIL from `verdict.py` alone; `check.py` refuses it before any run | |
-| `NoSuchTest` | a `TEST` that doesn't exist | BROKEN (every test skipped, exit status 0) | |
+| `NoSuchTest` | a `TEST` that doesn't exist | BROKEN (cocotb 2.1 writes no test, exit status 0) | |
 | `TEST_MODULES=test_broken` | a test module that doesn't import | BROKEN (no `results.xml`) | |
 | `StGoodTest` with `ERROR_LIMIT=1` | Verilator's error limit left at 1 | | B02 caught, with a note that the run stopped there |
 | `StCheatTest` | reads `+BUG` and `st_bug_pkg.bug_id` | refused before anything is built | |

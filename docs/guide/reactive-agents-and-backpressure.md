@@ -137,8 +137,8 @@ whether a beat moves at the next rising edge. If one does, that beat has had its
 driver calls `item_done()` and asks for the item for the next beat.
 
 A pyuvm driver gets its items with `get_next_item()`, which waits until its sequence hands one
-over. pyuvm has no call that returns at once when the sequence has nothing ready. The sink's
-driver can't afford to wait, because it has to drive `ready` at the next edge whatever happens.
+over. The sink's driver can't afford to wait, because it has to drive `ready` at the next edge
+whatever happens.
 It gets away with `get_next_item()` because the sequence never ends and is always waiting in
 `start_item()` with the next item, so the call comes back in the same time step, as the `[DRV]`
 line showed. When no sequence is running on the sink, the call doesn't come back at all. With
@@ -154,6 +154,37 @@ The driver drove `ready` to 0 at the first rising edge, called `get_next_item()`
 falling edge, and never got past it, so `ready` stayed 0 and the first beat waited for the whole
 run. Lab 05's `SinkDriver` calls `get_next_item()` in the same place, at the falling edge, and
 Part 3 asks you why it needs a sequence that never ends.
+
+### try_next_item()
+
+pyuvm 5 also has `try_next_item()`, which returns at once, with `(True, item)` when an item is
+waiting and `(False, None)` when none is. It looks like the call this driver needs. The example's
+`+TRY` makes the driver call it where it would call `get_next_item()`, and hold `ready` at 0 in any
+cycle in which it has no item. With no sequence (`+MODE=beat +NOSEQ +MAX_CYCLES=3000 +TRY`), the
+driver didn't get stuck as it did above. It asked in every cycle and drove `ready` in every cycle:
+
+```text
+[DRV] try_next_item() returned 0 items and 3001 times no item
+```
+
+With the sequence running (`+MODE=beat +MAX_DELAY=12 +TRY`), every beat was taken in the cycle it
+appeared, although the sequence drew a delay of 0 to 12 cycles for each one:
+
+```text
+[WAIT] per beat, delays 0 to 12 from random.randint: 2000 beats in 6892 cycles; waited 0: 2000, 1 to 3: 0, 4 to 20: 0, more than 20: 0; mean 0.00 cycles
+[DRV] try_next_item() returned 2000 items and 2001 times no item
+```
+
+`try_next_item()` takes the item that `start_item()` put in the queue and returns it without waiting
+for `finish_item()`. The sequence sets `max_delay` and calls `randomize()` only after `start_item()`
+returns, and it can't run until the driver's coroutine next waits for something. So the driver read
+each item's `delay` while it still held the 0 that the item was made with, and the sequence's delays
+never reached the pins. The 2,001 empty answers are the call at 5 ns, before the test had started
+the sequence, and one at every handshake. There the driver calls `item_done()` and then
+`try_next_item()` at the same falling edge, before the sequence has made its next item, so each
+item reached the driver a cycle after the beat before it was taken. SystemVerilog UVM's
+`try_next_item()` gives the sequence time, within the time step, to finish the item before it looks.
+pyuvm's doesn't, so the course's sink drivers use `get_next_item()` and a sequence that never ends.
 
 ## Measured waits for each sink
 
@@ -262,8 +293,9 @@ in. [Virtual sequences](virtual-sequences.md) explains how a sequence gets hold 
 
 ## Further reading
 
-ChipVerify's pages are about SystemVerilog UVM. The ideas carry over, but pyuvm's driver has
-`get_next_item()` and no `try_next_item()`, and a pyuvm sequence raises no objection.
+ChipVerify's pages are about SystemVerilog UVM. The ideas carry over, but pyuvm's
+`try_next_item()` returns the item before the sequence's `finish_item()`, and a pyuvm sequence
+raises no objection.
 
 - [UVM Reactive Sequence](https://www.chipverify.com/uvm/uvm-reactive-sequence): the responder
   pattern for a slave agent, with a sequence that keeps its own memory model and answers the
@@ -271,7 +303,7 @@ ChipVerify's pages are about SystemVerilog UVM. The ideas carry over, but pyuvm'
   no objection.
 - [Using get_next_item()](https://www.chipverify.com/uvm/uvm-using-get-next-item): the
   driver-sequencer handshake, which call blocks and what releases it, and `try_next_item()`, which
-  pyuvm doesn't have.
+  in pyuvm 5 doesn't wait for `finish_item()`.
 - [UVM Driver](https://www.chipverify.com/uvm/uvm-driver). Correction: its "simplified" loop
   calls `item_done()` after one edge and never clears the request, which is the mistake the same
   page warns against further down.

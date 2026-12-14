@@ -331,8 +331,7 @@ class RouterEnv(uvm_env):
         self.sb.pkt_ap.connect(self.cov.pkt_in.analysis_export)
         for k in (0, 1):
             self.sink[k].mon.pkt_ap.connect(self.cov.wait_in[k].analysis_export)
-        self.regs.map.set_sequencer(self.apb.sqr)
-        self.regs.map.set_adapter(self.adapter)
+        self.regs.map.set_sequencer(self.apb.sqr, self.adapter)
         self.predictor.regs = self.regs
 
     def report_phase(self):

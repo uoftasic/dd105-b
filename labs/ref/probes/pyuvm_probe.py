@@ -1,10 +1,11 @@
 """
-DD105-B labs/ref probe: pyuvm 4.0.1's register prediction on tb/router_ral.py's
+DD105-B labs/ref probe: pyuvm 5.0.0's register prediction on tb/router_ral.py's
 model, outside the simulator. Run it from labs/ref with the image's Python:
 
     python3 probes/pyuvm_probe.py
 """
 
+import logging
 import sys
 
 sys.path.insert(0, "tb")
@@ -13,8 +14,12 @@ from pyuvm import uvm_predict_e  # noqa: E402
 
 from router_ral import RouterRegs  # noqa: E402
 
+# A volatile field's get_mirrored_value() logs a warning every time; the
+# mirror is what this probe prints, so the warnings are off.
+logging.getLogger("RegModel").setLevel(logging.ERROR)
+
 regs = RouterRegs()
-regs.map.reset("HARD")
+regs.reset("HARD")
 s = regs.STATUS
 s.predict(0x7, kind=uvm_predict_e.UVM_PREDICT_DIRECT)
 print(f"1  STATUS mirror after predict(0x7, DIRECT):           {s.get_mirrored_value():#x}")

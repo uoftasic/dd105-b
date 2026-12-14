@@ -21,9 +21,12 @@ nothing: the cocotb test still passes, and results.xml says so. It is the
 same trap as SystemVerilog UVM's UVM_ERROR ending with exit status 0, and the
 fix has the same shape as DD105-A's dd105_base_test.
 
-BaseTest adds one counting handler to every component's logger, and in
-final_phase it raises AssertionError if any component logged an error, or if
-the assertions bound into the design (u_sva.n_fail) counted a failure.
+BaseTest adds one counting handler to every component's logger, and to the
+"RegModel" logger, on which pyuvm 5's register layer reports its own errors
+(a mismatch found by mirror() with UVM_CHECK, a write to a register mapped
+read-only, a field that overlaps another). In final_phase it raises
+AssertionError if any of them logged an error, or if the assertions bound
+into the design (u_sva.n_fail) counted a failure.
 AssertionError is what labs/common/verdict.py counts as "a check fired".
 
 It also prints one line at the end, starting "DD105-B BaseTest:". A test that
@@ -52,6 +55,9 @@ from cocotb.triggers import FallingEdge, RisingEdge
 from pyuvm import ConfigDB, uvm_test
 
 MARKER = "DD105-B BaseTest:"
+
+# The logger pyuvm 5's register layer reports through, outside any component.
+REG_MODEL_LOGGER = "RegModel"
 
 
 class BaseTestNotSetUp(Exception):
@@ -92,11 +98,16 @@ class BaseTest(uvm_test):
     def __init__(self, name="uvm_test_top", parent=None):
         super().__init__(name, parent)
         self.errors = ErrorCounter()
+        # From the start, so a register model built in build_phase is counted.
+        logging.getLogger(REG_MODEL_LOGGER).addHandler(self.errors)
 
     def _count_errors(self):
         for c in components(self):
             if self.errors not in c.logger.handlers:
                 c.add_logging_handler(self.errors)
+        reg_model = logging.getLogger(REG_MODEL_LOGGER)
+        if self.errors not in reg_model.handlers:
+            reg_model.addHandler(self.errors)
 
     def end_of_elaboration_phase(self):
         self._count_errors()
@@ -118,6 +129,7 @@ class BaseTest(uvm_test):
         return int(h.value)
 
     def final_phase(self):
+        logging.getLogger(REG_MODEL_LOGGER).removeHandler(self.errors)
         missed = [c.get_full_name() for c in components(self)
                   if self.errors not in c.logger.handlers]
         n_sva = self.sva_failures()

@@ -29,8 +29,9 @@ pyuvm adds two traps of its own:
     from dd105b_base.BaseTest, which turns logged errors into an
     AssertionError at the end; a test that passes without BaseTest's closing
     line didn't go through it, and is graded BROKEN, not pass.
-  - pyuvm raises AssertionError from inside the library for a register model
-    that is wrong (two overlapping fields), which reads exactly like a check.
+  - pyuvm logs an error from inside the library for a register model that is
+    wrong (two overlapping fields), and BaseTest counts it, so it reads
+    exactly like a check.
     The graders build the lab's register model before any verdict
     (regcheck.py), so that one never reaches this file.
 
@@ -115,11 +116,13 @@ WHY = {
                 "check of your own, such as cocotb's with_timeout()."),
     "signal": ("The simulator crashed. Nothing after the crash was checked, so this says "
                "nothing about the design."),
-    "notests": ("cocotb found no test to run. Check that TEST_MODULES names the module "
-                "(test_router), not the file (test_router.py), and that each test class has "
-                "@pyuvm.test()."),
-    "skipped": ("Every test was skipped, so nothing ran and nothing was checked. TEST names a "
-                "test that doesn't exist: compare it with `make tests`."),
+    "notests": ("cocotb found no test to run. Check that TEST names a test that exists "
+                "(compare it with `make tests`): cocotb 2.1 filters every test out and writes "
+                "no test at all. Check too that TEST_MODULES names the module (test_router), "
+                "not the file (test_router.py), and that each test class has @pyuvm.test()."),
+    "skipped": ("Every test was skipped, so nothing ran and nothing was checked. On cocotb "
+                "2.0.1, a TEST that names a test that doesn't exist does this: compare it "
+                "with `make tests`."),
     "errored": ("A test raised an exception that is not a check. It stopped before the "
                 "comparison happened, or instead of it, so it says nothing about the design. "
                 "Fix the testbench first; the traceback is in the log."),
@@ -147,8 +150,8 @@ WHY = {
                         "against a bug that is off says nothing."),
     "bug-on-golden": ("This was meant to be the golden design, but the design printed the "
                       "line that says a bug is on (BUG_CONFIRM)."),
-    "regmodel": ("The register model doesn't build. pyuvm raises AssertionError for a model "
-                 "that is wrong, which would read as a caught bug, so nothing was graded."),
+    "regmodel": ("The register model doesn't build. pyuvm logs an error for a model that is "
+                 "wrong, which would read as a caught bug, so nothing was graded."),
 }
 
 
@@ -166,19 +169,36 @@ class Outcome:
         return f"{self.name}: {self.error_type or 'failure'}: {first}"
 
 
+def _sim_time_ns(case):
+    """The simulated time one test consumed, in ns. cocotb 2.0.1 writes it as
+    the attribute sim_time_ns; cocotb 2.1 writes it as the property
+    sim_time_duration, in the unit that the property sim_time_unit names."""
+    value = case.get("sim_time_ns")
+    if value is None:
+        props = {p.get("name"): p.get("value") for p in case.iter("property")}
+        value = props.get("sim_time_duration")
+        unit = props.get("sim_time_unit", "ns")
+        scale = {"fs": 1e-6, "ps": 1e-3, "ns": 1.0, "us": 1e3, "ms": 1e6, "sec": 1e9, "s": 1e9}
+        try:
+            return float(value) * scale.get(unit, 1.0)
+        except (TypeError, ValueError):
+            return 0.0
+    try:
+        return float(value)
+    except ValueError:
+        return 0.0
+
+
 def read_results(path):
     """The <testcase>s of a cocotb results.xml, as Outcomes."""
     outcomes = []
     for case in ET.parse(path).getroot().iter("testcase"):
         name = case.get("name") or "(unnamed)"
-        try:
-            sim_ns = float(case.get("sim_time_ns") or 0.0)
-        except ValueError:
-            sim_ns = 0.0
+        sim_ns = _sim_time_ns(case)
         if case.find("skipped") is not None:
             outcomes.append(Outcome(name, "skipped", sim_time_ns=sim_ns))
             continue
-        # cocotb 2.0.1 writes only <failure>; read <error> too, as DD104 does.
+        # cocotb 2.0.1 and 2.1 write only <failure>; read <error> too, as DD104 does.
         bad = list(case.findall("failure")) + list(case.findall("error"))
         if not bad:
             outcomes.append(Outcome(name, "passed", sim_time_ns=sim_ns))

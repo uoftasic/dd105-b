@@ -58,8 +58,8 @@ HUNT_POOL     ?= $(BUG_LIST)
 BUG_CONFIRM   ?=
 # REG_MODEL is the register model the graders build before any verdict, as
 # <file>:<class> relative to the lab (for example tb/router_ral.py:RouterRegs).
-# pyuvm raises AssertionError for a model that is wrong, which a verdict would
-# otherwise count as a check that fired.
+# pyuvm logs an error for a model that is wrong, which BaseTest and a verdict
+# would otherwise count as a check that fired.
 REG_MODEL     ?=
 # BASE_TEST=1: every test derives from dd105b_base.BaseTest, and a test that
 # passes without the line BaseTest prints at its end is BROKEN. Lab 01's
@@ -82,7 +82,7 @@ ERROR_LIMIT  ?= 100000
 
 # ── the course venv: pyvsc and cocotb-coverage ───────────────────────────────
 # Created by `make venv`, with --system-site-packages so the image's cocotb
-# 2.0.1 and pyuvm 4.0.1 stay the ones in use. It lives in the workspace under
+# 2.1.0 and pyuvm 5.0.0 stay the ones in use. It lives in the workspace under
 # /foss/designs when that is writable (it then survives a container restart
 # and serves every clone), and otherwise in the top of this clone, which
 # .gitignore leaves out. The simulator's Python doesn't see an activated venv:
@@ -104,9 +104,9 @@ BUILD_LOG := $(BUILD_DIR)/build.log
 STAMP     := $(BUILD_DIR)/build.flags
 SIM_ENV   := $(BUILD_DIR)/sim.env
 JOBS      ?= 2
-# TRACE=1 builds with VCD tracing, so `make waves` works. The image's
-# Verilator can't build FST (its writer needs lz4.h, which the image lacks),
-# so `make waves` converts the VCD with vcd2fst.
+# TRACE=1 builds with VCD tracing, so `make waves` works, and `make waves`
+# converts the VCD with vcd2fst. Verilator's own FST writer needs lz4.h, which
+# the 2026.08 image lacked; VCD and vcd2fst work in every image.
 TRACE     ?= 1
 VERILATOR ?= verilator
 # Evaluated only when a build needs it: it starts Python.
@@ -129,7 +129,7 @@ space    := $(subst ,, )
 # The files the build compiles, in order: the file lists, the design, then the
 # bound assertions. cocotb's Verilator makefile adds --vpi --public-flat-rw
 # (every signal reachable from Python, the bound u_sva included) and
-# --timescale 1ns/1ps. Assertions are on by default in Verilator 5.050.
+# --timescale 1ns/1ps. Assertions are on by default in Verilator 5.054.
 VL_FILES := $(call abs,$(DUT_SRCS) $(SVA_SRCS))
 # TRACE=1 also passes dd105b_trace.vlt, which leaves packages (and with them
 # the variable that says which bug is on) out of the waves.
@@ -160,8 +160,12 @@ TEST_MODULES_CSV = $(subst $(space),$(comma),$(strip $(TEST_MODULES)))
 # its own folder and leaves run.log, results.xml, exit_status, seconds and cmd
 # there. This is the only place a simulation is started; the graders call it
 # through `make _run`. It starts the simulator directly, with the environment
-# cocotb's makefiles would give it, which saves their 1.5 to 2 s a run. A run
-# longer than RUN_TIMEOUT seconds is stopped (exit status 124).
+# cocotb's makefiles would give it, which saves their 1.5 to 2 s a run. From
+# cocotb 2.1 that includes GPI_USERS (libpython, then cocotb's Python entry
+# point), which the build writes into sim.env when cocotb has the setting;
+# without it the simulator stops at once with "No GPI_USERS specified,
+# exiting...". A run longer than RUN_TIMEOUT seconds is stopped (exit status
+# 124).
 define run_sim
 mkdir -p $(1) && cd $(1) && rm -f run.log results.xml exit_status seconds cmd waves.vcd waves.fst && \
 . $(SIM_ENV) && \
@@ -215,7 +219,10 @@ $(SIM): $(STAMP) $(BUILD_DEPS) $(SRC_DEPS)
 	if [ $$rc -ne 0 ] || [ ! -x $(SIM) ]; then \
 	  echo "$(RULE)"; echo " BUILD FAILED after $$secs s. The last 30 lines of $(BUILD_LOG):"; \
 	  echo "$(RULE)"; tail -n 30 $(BUILD_LOG); rm -f $(SIM); exit 1; fi; \
-	printf 'LIBPYTHON_LOC=%q\nexport LIBPYTHON_LOC\n' "$$($(SYSTEM_PY) -m cocotb_tools.config --libpython)" > $(SIM_ENV); \
+	lp=$$($(SYSTEM_PY) -m cocotb_tools.config --libpython); \
+	ep=$$($(SYSTEM_PY) -m cocotb_tools.config --pygpi-entry-point 2>/dev/null); \
+	printf 'LIBPYTHON_LOC=%q\nexport LIBPYTHON_LOC\n' "$$lp" > $(SIM_ENV); \
+	if [ -n "$$ep" ]; then printf 'GPI_USERS=%q\nexport GPI_USERS\n' "$$lp;$$ep" >> $(SIM_ENV); fi; \
 	echo "$(RULE)"; \
 	echo " built $(SIM) in $$secs s ($$(du -sh $(SIM_BUILD) | cut -f1) in $(SIM_BUILD))"; \
 	echo " ccache: $$(ccache -s 2>/dev/null | grep -m2 -E '^ *(Hits|Misses):' | tr -s ' ' | paste -sd ' ')"; \

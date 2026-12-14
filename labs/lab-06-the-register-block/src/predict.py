@@ -12,14 +12,24 @@ register holds.
 
   UVM_PREDICT_WRITE    the value was written: each field takes what its
                        access policy gives it
-  UVM_PREDICT_READ     the value was read: what pyuvm then does depends on
-                       the field's policy
-  UVM_PREDICT_DIRECT   take the value as it is
+  UVM_PREDICT_READ     the value was read: each field takes the value read,
+                       unless its policy changes the field on a read (RC,
+                       RS and the like, which the router doesn't use)
+  UVM_PREDICT_DIRECT   take the value as it is. pyuvm skips it, with a
+                       warning, on a register whose own read() or write()
+                       is on the bus; nothing here is ever on the bus
 """
+
+import logging
 
 from pyuvm import uvm_predict_e
 
 from router_ral import RouterRegs
+
+# pyuvm logs a warning each time you take the mirror of a volatile field
+# (STATUS and DROP_CNT are all volatile). Here the mirror is the point, so
+# the warnings are switched off.
+logging.getLogger("RegModel").setLevel(logging.ERROR)
 
 WRITE, READ, DIRECT = (uvm_predict_e.UVM_PREDICT_WRITE, uvm_predict_e.UVM_PREDICT_READ,
                        uvm_predict_e.UVM_PREDICT_DIRECT)
@@ -36,11 +46,11 @@ def policies(reg):
 
 def main():
     regs = RouterRegs()
-    regs.map.reset("HARD")
+    regs.reset("HARD")
     steps = [
-        (regs.STATUS, [(0x7, DIRECT), (0x1, WRITE), (0x6, READ), (0x6, DIRECT)]),
-        (regs.DROP_CNT, [(0x302, DIRECT), (0x5, WRITE), (0x302, DIRECT), (0x302, READ)]),
-        (regs.CTRL, [(0x1, WRITE), (0x1, READ)]),
+        (regs.STATUS, [(0x7, DIRECT), (0x1, WRITE), (0x2, READ)]),
+        (regs.DROP_CNT, [(0x302, DIRECT), (0x5, WRITE), (0x302, READ)]),
+        (regs.CTRL, [(0x1, WRITE), (0x0, READ)]),
         (regs.ID, [(0x1234, WRITE)]),
     ]
     for reg, calls in steps:

@@ -1,5 +1,5 @@
 """
-DD105-B reference environment: the router's register layer, on pyuvm 4.0.1.
+DD105-B reference environment: the router's register layer, on pyuvm 5.0.0.
 
   RouterRegs          the register model: router-spec.md's "Register map"
   ApbRegAdapter       register operations to ApbItems and back
@@ -8,25 +8,33 @@ DD105-B reference environment: the router's register layer, on pyuvm 4.0.1.
   RegResetSeq         every register read straight after a reset
   RegBitBashSeq       every bit of every register written both ways and read back
 
-pyuvm has the classes for the model, the map and the adapter, and nothing
-that keeps the mirror up to date: no predictor (its uvm_reg_predictor class
-is empty), no auto-predict, no mirror() or update(), and none of SystemVerilog
+pyuvm 5.0.0 has the model, the map, the adapter, auto-predict, check-on-read
+and a register's mirror() and update(), but its uvm_reg_predictor can't be
+made (its constructor raises), and it has none of SystemVerilog
 UVM's built-in register sequences. So this file has the course's own
-predictor and the two sequences, which take the place of
+predictor and the two sequences, which take the place of uvm_reg_predictor,
 uvm_reg_hw_reset_seq and uvm_reg_bit_bash_seq. Lab 06 has students write
-all three.
+all three. Auto-predict stays off: it would see only the model's own
+operations, and the predictor sees every transfer on the bus.
 
-Three pyuvm habits shape the model:
+Four pyuvm habits shape the model:
 
-  - A map keys its registers by the address as hex() prints it ("0x8"), and
-    looks a register up by the address string it was configured with, so
-    every address below is written the way hex() writes it.
-  - Two operations on one register at once raise UVMFatalError (SystemVerilog
-    UVM would make the second wait), so the virtual sequences take a lock per
-    register (router_seqs.RouterVseq).
-  - predict(value, UVM_PREDICT_READ) sets a W1C field's mirror to its reset
-    value rather than the value read, so after a read the predictor uses
-    UVM_PREDICT_DIRECT, which takes the value as it is.
+  - A map finds a register by its address (get_reg_by_offset()) only once
+    the block is locked, so RouterRegs calls lock_model() when every
+    register is in the map.
+  - A map refuses a write through the model to a register added with
+    rights "RO". The router takes writes to ID and LEVEL and ignores them,
+    and the bit bash checks that, so every register is added "RW"; each
+    field's own policy says what a write does to it.
+  - A register's reset() puts its fields back to their reset values, and
+    also releases the lock that its read() and write() hold (in
+    SystemVerilog UVM a reset kills the operation that holds it). In pyuvm
+    the operation goes on, and raises RuntimeError when it ends and releases
+    the lock again. The router can be reset in the middle of a transfer, so
+    the mirror is reset field by field (reset_mirror()).
+  - A volatile field's get_mirrored_value() logs a warning on the RegModel
+    logger every time it is called, so the checks here take the mirror of
+    the fields that aren't volatile (mirrored()), the only bits they compare.
 
 This file imports nothing that needs the course venv, so the graders'
 register-model check (labs/common/regcheck.py) builds RouterRegs with the
@@ -36,8 +44,9 @@ image's own Python.
 import logging
 import random
 
-from pyuvm import (access_e, check_t, path_t, uvm_component, uvm_predict_e, uvm_reg, uvm_reg_adapter,
-                   uvm_reg_block, uvm_reg_field, uvm_reg_map, uvm_resp_t, uvm_sequence)
+from pyuvm import (uvm_access_e, uvm_component, uvm_door_e, uvm_endianness_e, uvm_predict_e,
+                   uvm_reg, uvm_reg_adapter, uvm_reg_block, uvm_reg_field, uvm_sequence,
+                   uvm_status_e)
 
 from apb_agent import ApbItem
 from router_common import Fwd
@@ -64,7 +73,9 @@ class RouterReg(uvm_reg):
     def build(self):
         for fname, lsb, size, access, volatile, reset in self._spec:
             f = uvm_reg_field(fname)
-            f.configure(self, size, lsb, access, volatile, reset)
+            # has_reset, is_rand, individually_accessible: SystemVerilog
+            # UVM's last three arguments, which pyuvm 5 asks for too.
+            f.configure(self, size, lsb, access, volatile, reset, True, False, False)
             setattr(self, fname, f)
 
 
@@ -82,8 +93,24 @@ def volatile_mask(reg):
     return m
 
 
+def mirrored(reg):
+    """The mirror of the register's fields that aren't volatile, 0 in every
+    other bit. reg.get_mirrored_value() would log a warning for each
+    volatile field."""
+    return sum(f.get_mirrored_value() << f.get_lsb_pos()
+               for f in reg.get_fields() if not f.is_volatile())
+
+
 def reset_value(reg):
     return sum(f.get_reset() << f.get_lsb_pos() for f in reg.get_fields())
+
+
+def reset_mirror(regs):
+    """Every field's mirror back to its reset value, leaving alone the lock
+    of an operation still under way, which regs.reset() would release."""
+    for reg in regs.regs:
+        for f in reg.get_fields():
+            f.reset("HARD")
 
 
 class RouterRegs(uvm_reg_block):
@@ -92,41 +119,42 @@ class RouterRegs(uvm_reg_block):
 
     def __init__(self, name="router_regs"):
         super().__init__(name)
-        self.map = uvm_reg_map("map")
-        self.map.configure(self, 0)
+        self.map = self.create_map("map", 0, 4, uvm_endianness_e.UVM_LITTLE_ENDIAN)
         self.regs = []
         for name_, addr, fields in REGISTERS:
             reg = RouterReg(name_, fields)
-            reg.configure(self, hex(addr), "", False, False)
-            self.map.add_reg(reg, "0x0", "RO" if name_ in ("ID", "LEVEL") else "RW")
+            reg.configure(self)
+            reg.build()
+            self.map.add_reg(reg, addr, "RW")
             setattr(self, name_, reg)
             self.regs.append(reg)
+        self.lock_model()
 
     def by_addr(self, addr):
         """The register at byte address `addr`, or None for a bad address."""
         if addr & 3:
             return None
-        return self.map.get_registers(as_dict=True).get(hex(addr))
+        return self.map.get_reg_by_offset(addr)
 
 
 class ApbRegAdapter(uvm_reg_adapter):
     """A register operation becomes one ApbItem, with 0 to 2 idle cycles
-    before it, as DD105-A's adapter does. PSLVERR comes back as ERROR_RESP."""
+    before it, as DD105-A's adapter does. PSLVERR comes back as UVM_NOT_OK."""
 
     def reg2bus(self, rw):
-        addr = int(rw.addr, 16) if isinstance(rw.addr, str) else rw.addr
-        write = rw.kind == access_e.UVM_WRITE
-        return ApbItem("ral", addr, rw.data if write else 0, write, idle=random.randint(0, 2))
+        write = rw.kind == uvm_access_e.UVM_WRITE
+        return ApbItem("ral", rw.addr, rw.data if write else 0, write, idle=random.randint(0, 2))
 
     def bus2reg(self, item, rw):
-        rw.kind = access_e.UVM_WRITE if item.write else access_e.UVM_READ
+        rw.kind = uvm_access_e.UVM_WRITE if item.write else uvm_access_e.UVM_READ
         rw.data = item.data
-        rw.status = uvm_resp_t.ERROR_RESP if item.slverr else uvm_resp_t.PASS_RESP
+        rw.status = uvm_status_e.UVM_NOT_OK if item.slverr else uvm_status_e.UVM_IS_OK
 
 
 class RouterRegPredictor(uvm_component):
-    """The course's predictor: SystemVerilog UVM's uvm_reg_predictor, which
-    pyuvm doesn't have. It subscribes to the APB monitor, so the mirror
+    """The course's predictor, in place of SystemVerilog UVM's
+    uvm_reg_predictor, which pyuvm 5.0.0 has only as a class whose
+    constructor raises. It subscribes to the APB monitor, so the mirror
     follows every transfer on the bus, whoever started it: the register
     model's own, the raw ones, and a transfer a reset abandoned and the
     driver started again.
@@ -136,12 +164,14 @@ class RouterRegPredictor(uvm_component):
                 WC clears, RO keeps what it had)
       a read    first, with check_on_read, compare the value read with the
                 mirror outside the volatile fields (reserved bits included,
-                which must read 0); then predict(value, UVM_PREDICT_DIRECT)
-      a reset   map.reset("HARD"): every field back to its reset value
+                which must read 0); then predict(value, UVM_PREDICT_READ),
+                which takes the value read under all four of the router's
+                policies
+      a reset   reset_mirror(): every field back to its reset value
 
     A transfer that ended with PSLVERR, or to an address that isn't a
     register, has no register to predict, and is skipped; the scoreboard
-    checks PSLVERR. The env sets `map` in its connect_phase."""
+    checks PSLVERR. The env sets `regs` in its connect_phase."""
 
     def build_phase(self):
         self.bus_in = Fwd("bus_in", self, self.write_bus)
@@ -164,19 +194,19 @@ class RouterRegPredictor(uvm_component):
         self.reads += 1
         if self.check_on_read:
             dc = volatile_mask(reg)
-            want, got = reg.get_mirrored_value() | dc, t.data | dc
+            want, got = mirrored(reg) | dc, t.data | dc
             if got != want:
                 self.mismatches += 1
                 self.logger.error(f"cycle {t.cycle}: {reg.get_name()} read {t.data:#x}; the mirror holds "
-                                  f"{reg.get_mirrored_value():#x}"
+                                  f"{mirrored(reg):#x}"
                                   + (f" (bits {dc:#x} are volatile and not compared)" if dc else ""))
-        reg.predict(t.data, kind=uvm_predict_e.UVM_PREDICT_DIRECT)
+        reg.predict(t.data, kind=uvm_predict_e.UVM_PREDICT_READ)
 
     def write_sample(self, s):
         """From the cycle monitor: put the mirror back to the reset values in
         the first cycle of each reset."""
         if not s.rst_n and not self._in_reset:
-            self.regs.map.reset("HARD")
+            reset_mirror(self.regs)
         self._in_reset = not s.rst_n
 
     def report_phase(self):
@@ -186,9 +216,9 @@ class RouterRegPredictor(uvm_component):
 
 class RegSeq(uvm_sequence):
     """What the two register sequences share. They run on no sequencer: the
-    map sends each operation to the APB sequencer itself. pyuvm sequences have
-    no logger, so they report through a component's, which BaseTest counts:
-    the predictor's, unless another is given."""
+    map sends each operation to the APB sequencer itself. A pyuvm sequence has
+    a logger of its own, but BaseTest doesn't count it, so these report through
+    a component's: the predictor's, unless another is given."""
 
     def __init__(self, name, regs, logger=None):
         super().__init__(name)
@@ -201,15 +231,15 @@ class RegSeq(uvm_sequence):
         self.logger.error(f"[{self.get_name()}] {msg}")
 
     async def rd(self, reg):
-        status, value = await reg.read(self.regs.map, path_t.FRONTDOOR, check_t.NO_CHECK)
-        if status != uvm_resp_t.PASS_RESP:
-            self.fail(f"reading {reg.get_name()} returned {status}")
+        status, value = await reg.read(uvm_door_e.UVM_FRONTDOOR, self.regs.map)
+        if status != uvm_status_e.UVM_IS_OK:
+            self.fail(f"reading {reg.get_name()} returned {status.name}")
         return value
 
     async def wr(self, reg, value):
-        status = await reg.write(value, self.regs.map, path_t.FRONTDOOR, check_t.NO_CHECK)
-        if status != uvm_resp_t.PASS_RESP:
-            self.fail(f"writing {value:#x} to {reg.get_name()} returned {status}")
+        status = await reg.write(value, uvm_door_e.UVM_FRONTDOOR, self.regs.map)
+        if status != uvm_status_e.UVM_IS_OK:
+            self.fail(f"writing {value:#x} to {reg.get_name()} returned {status.name}")
 
 
 class RegResetSeq(RegSeq):
@@ -221,7 +251,7 @@ class RegResetSeq(RegSeq):
     the reset."""
 
     async def body(self):
-        self.regs.map.reset("HARD")
+        reset_mirror(self.regs)
         for reg in self.regs.regs:
             got, want = await self.rd(reg), reset_value(reg)
             if got != want:
@@ -241,13 +271,13 @@ class RegBitBashSeq(RegSeq):
     async def body(self):
         for reg in self.regs.regs:
             dc = volatile_mask(reg)
-            for k in range(reg.get_reg_size()):
+            for k in range(reg.get_n_bits()):
                 if dc >> k & 1:
                     continue
                 for _ in range(2):
-                    before = reg.get_mirrored_value()
+                    before = mirrored(reg)
                     await self.wr(reg, before ^ (1 << k))
-                    want = reg.get_mirrored_value() | dc
+                    want = mirrored(reg) | dc
                     got = (await self.rd(reg)) | dc
                     if got != want:
                         self.fail(f"writing a {(before >> k & 1) ^ 1} to bit {k} of {reg.get_name()} "

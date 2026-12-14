@@ -17,7 +17,7 @@ import cocotb
 from cocotb.triggers import RisingEdge
 from cocotb.utils import get_sim_time
 from pyuvm import ConfigDB, uvm_subscriber
-from pyuvm.error_classes import UVMConfigItemNotFound
+from pyuvm import UVMConfigItemNotFound
 
 
 class ResetState:

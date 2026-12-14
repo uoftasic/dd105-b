@@ -122,8 +122,8 @@ type overrides.
 
 ### An override from the command line
 
-pyuvm 4.0.1 reads no plusargs of its own, so it can't take an override from the command line the way
-SystemVerilog UVM's `+uvm_set_type_override` does. Lab 04's base test reads a plusarg that the
+pyuvm 5.0.0 reads no plusarg that sets an override, so it can't take one from the command line the
+way SystemVerilog UVM's `+uvm_set_type_override` does. Lab 04's base test reads a plusarg that the
 course defines, `+OVERRIDE=<class>,<class>`, and before it builds anything it calls
 `uvm_factory().set_type_override_by_name()` with the two class names. The example's base test,
 `MonBaseTest`, does the same, so the override also works on `MonRandTest`, which knows nothing about
@@ -189,12 +189,12 @@ which logs every `set()` and every `get()` that finds a value. The test does tha
 `set()`:
 
 ```text
-     0.00ns INFO     uvm.logger_holder126772875082400   CFGDB/SET Context: uvm_test_top  --  uvm_test_top.env.scoreboard check_flags=True
+     0.00ns INFO     uvm.logger_holder140680966746048   CFGDB/SET Context: uvm_test_top  --  uvm_test_top.env.scoreboard check_flags=True
 [TEST] uvm_test_top set check_flags = True for "env.scoreboard"
-     0.00ns INFO     uvm.logger_holder126772875082400   CFGDB/SET Context:   --  * vif=<sq_agent.AluIf object at 0x734c9c2fba40>
-     0.00ns INFO     uvm.logger_holder126772875082400   CFGDB/GET Context: uvm_test_top.env.agt.drv  --  uvm_test_top.env.agt.drv vif=<sq_agent.AluIf object at 0x734c9c2fba40>
-     0.00ns INFO     uvm.logger_holder126772875082400   CFGDB/GET Context: uvm_test_top.env.agt.mon  --  uvm_test_top.env.agt.mon vif=<sq_agent.AluIf object at 0x734c9c2fba40>
-     0.00ns INFO     uvm.logger_holder126772875082400   CFGDB/GET Context:   --   vif=<sq_agent.AluIf object at 0x734c9c2fba40>
+     0.00ns INFO     uvm.logger_holder140680966746048   CFGDB/SET Context:   --  * vif=<sq_agent.AluIf object at 0x7ff2d70caf30>
+     0.00ns INFO     uvm.logger_holder140680966746048   CFGDB/GET Context: uvm_test_top.env.agt.drv  --  uvm_test_top.env.agt.drv vif=<sq_agent.AluIf object at 0x7ff2d70caf30>
+     0.00ns INFO     uvm.logger_holder140680966746048   CFGDB/GET Context: uvm_test_top.env.agt.mon  --  uvm_test_top.env.agt.mon vif=<sq_agent.AluIf object at 0x7ff2d70caf30>
+     0.00ns INFO     uvm.logger_holder140680966746048   CFGDB/GET Context:   --   vif=<sq_agent.AluIf object at 0x7ff2d70caf30>
 ```
 
 The `set()` was for `uvm_test_top.env.scoreboard`, and there's no `GET` line for `check_flags` at all,
@@ -209,7 +209,7 @@ that gets `check_flags` with no default, and nothing sets it:
 
 ```text
  BROKEN: UVMConfigItemNotFound   1.86 s   log: build/runs/FacMissingTest-s1/run.log
-   FacMissingTest: UVMConfigItemNotFound: "Component uvm_test_top.env.sb has no key: check_flags
+   FacMissingTest: UVMConfigItemNotFound: "Component uvm_test_top.env.sb has no key: check_flags"
    ConfigDB().get() asked for a name nobody set. That is configuration,
    not a check.
 ```
@@ -316,10 +316,10 @@ every rising edge, so it follows the change at the next one.
 
 ## Further reading
 
-In pyuvm 4.0.1's source, the factory is in
-[`s08_factory_classes.py`](https://github.com/pyuvm/pyuvm/blob/4.0.1/pyuvm/s08_factory_classes.py),
-and `ConfigDB` is at the end of
-[`s13_uvm_component.py`](https://github.com/pyuvm/pyuvm/blob/4.0.1/pyuvm/s13_uvm_component.py),
+In pyuvm 5.0.0's source, the factory is in
+[`_s08_factory_classes.py`](https://github.com/pyuvm/pyuvm/blob/5.0.0/src/pyuvm/_s08_factory_classes.py),
+and `ConfigDB` is near the end of
+[`_s13_uvm_component.py`](https://github.com/pyuvm/pyuvm/blob/5.0.0/src/pyuvm/_s13_uvm_component.py),
 where a comment says why it matches globs and not regular expressions. ChipVerify's pages are about
 SystemVerilog UVM:
 
@@ -330,7 +330,10 @@ SystemVerilog UVM:
 - [UVM config database](https://www.chipverify.com/uvm/uvm-config-db), for the API, the wildcards
   and the precedence rules. Its `get()` returns 0 when it finds nothing; pyuvm's raises
   `UVMConfigItemNotFound` unless you give it a default. Its precedence rules leave out the first step
-  of pyuvm's `get()`, which picks the most specific matching path, as `FacGlobTest` shows.
+  of pyuvm's `get()`, which picks the most specific matching path, as `FacGlobTest` shows. pyuvm
+  5.0.0 also has a class named `uvm_config_db`, whose `set()`, `get()`, `exists()` and
+  `wait_modified()` call `ConfigDB()`'s, so both names reach the same table; the labs use
+  `ConfigDB()`.
 - [Configure Components](https://www.chipverify.com/uvm/configure-components), on configuration
   objects like Lab 04's `OutCfg`.
 

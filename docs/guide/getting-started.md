@@ -41,7 +41,7 @@ Lab 03 on, the labs also use pyvsc, for constrained-random stimulus, and cocotb-
 functional coverage. Neither of those is in the image. In Lab 03, Part 1 you install them once, with
 `make venv`, into a Python virtual environment (a *venv*) that also sees the image's own packages.
 pip downloads them, so that step needs the network. The venv goes in your workspace, at
-`/foss/designs/.venvs/dd105-b`, so it survives a restart of the container. Ours came to 37 MB.
+`/foss/designs/.venvs/dd105-b`, so it survives a restart of the container. Ours came to 38 MB.
 Activating a venv in your shell doesn't change the Python that the simulator starts, so whenever
 the venv exists, the labs' shared makefile tells cocotb to start the venv's Python, in every run.
 
@@ -52,24 +52,26 @@ themselves work.
 
 ## Versions
 
-The course is pinned to the workbench image `hpretl/iic-osic-tools:2026.08`. These are the versions
+The course is pinned to the workbench image `hpretl/iic-osic-tools:2026.11`. These are the versions
 its tools report, and every exact number in the labs was recorded with them:
 
 | Tool | What its version check prints |
 |---|---|
-| Verilator | `Verilator 5.050 2026-07-01 rev v5.050` |
-| cocotb | `2.0.1` |
-| pyuvm | `4.0.1` |
+| Verilator | `Verilator 5.054 2026-11-01 rev v5.054` |
+| cocotb | `2.1.0` |
+| pyuvm | `5.0.0` |
 | Python | `Python 3.12.3` |
 | Surfer | `surfer 0.7.0 (git: v0.7.0)` |
 | pyvsc and cocotb-coverage, in the venv | `pyvsc 1.1.0` and `cocotb-coverage 2.0`, as `make venv` lists them |
 
 You'll check the first five rows yourself in Lab 01, Part 1, and `make venv` prints the last one in
-Lab 03. Keep pyuvm's version in mind when you read about pyuvm elsewhere, because pyuvm's online
-documentation describes a newer release than 4.0.1. Its example test calls
-`self.raise_objection("Description")`, but in 4.0.1 `raise_objection()` takes no argument. It also
-describes logging through `self.uvm_report`, which 4.0.1 doesn't have. This course goes by the
-pyuvm source that is installed in the image, in `/usr/local/lib/python3.12/dist-packages/pyuvm`.
+Lab 03. Keep pyuvm's version in mind when you read about pyuvm elsewhere, because pages written
+for pyuvm 4 don't match 5.0.0. pyuvm's source files were renamed (`s09_phasing.py` became
+`_s09_phasing.py`, for example), five of its phases now run from the bottom up, and its register
+layer was rewritten. pyuvm's online documentation also describes features that the course doesn't
+use, such as its reporting through `self.uvm_report` in the style of SystemVerilog UVM, which
+stays off unless a test turns it on. This course goes by the pyuvm source that is installed in the
+image, in `/usr/local/lib/python3.12/dist-packages/pyuvm`.
 
 ## How long things take
 
@@ -108,16 +110,16 @@ sends hundreds of packets, so a run of Lab 03's graded test took us about 3 s, w
 ## Where the builds go
 
 Each lab builds into its own `build/` folder. The simulator is `build/sim_build/Vtop`, and for
-Lab 01's ALU, `build/sim_build/` came to 1.5 MB. Lab 01's cocotb test builds its own simulator in
+Lab 01's ALU, `build/sim_build/` came to 1.7 MB. Lab 01's cocotb test builds its own simulator in
 `build/cocotb/`. Each run gets a folder of its own under `build/runs/`, named after the
 test, the seed and the bug (for example `AluRandTest-s1-A03`). It holds `run.log`, cocotb's
 `results.xml`, the exact command (`cmd`), and the waves if you asked for them. After Lab 01's two
-builds and a few runs, `build/` held 3.4 MB.
+builds and a few runs, `build/` held 3.7 MB.
 
 The compiler cache is ccache. It lives at the top of your clone, in `.ccache`, and every lab shares
 it. Because it's in your workspace, it survives a container restart, so a new container doesn't
 have to begin with a cold build. It's capped at 1 GB, and after Lab 01's two builds it held
-672 KB.
+688 KB.
 
 `make clean` in a lab folder removes that lab's `build/` and keeps the cache and the venv:
 
@@ -135,8 +137,8 @@ current values of its variables.
 
 ## Reading a lab's output
 
-Every run starts with cocotb's own lines, which give the Verilator version, the seed (`Seeding
-Python random module with supplied seed 1`) and cocotb's version. Your test's lines come next, then
+Every run starts with cocotb's own lines, which give the seed (`Seeding Python random module
+with 1`), cocotb's version and the Verilator version. Your test's lines come next, then
 cocotb's table of the tests it ran, and last the course's one-line verdict on the run, between two
 rules. The last of your test's lines, and the wording of the verdict, depend on what kind of test
 it is.
@@ -193,7 +195,7 @@ ends like this:
   The verdict above is FAIL, so this target exits non-zero and make
   prints an error line under this one. That is the verdict talking,
   not a broken Makefile.
-make: *** [../common/pyuvm.mk:281: check-all] Error 1
+make: *** [../common/pyuvm.mk:288: check-all] Error 1
 ```
 
 You'll see that last line often. It's `make` reporting the failed verdict, and it goes away once
@@ -270,19 +272,18 @@ ask in Discord for help finding a better question to put to the design, rather t
 
 ## Further reading
 
-- pyuvm's [README at release 4.0.1](https://github.com/pyuvm/pyuvm/tree/4.0.1), the version in the
+- pyuvm's [README at release 5.0.0](https://github.com/pyuvm/pyuvm/tree/5.0.0), the version in the
   course image. Its table of the IEEE 1800.2 standard says, section by section, what pyuvm
-  implements and what it leaves out. The same text on
-  [pyuvm.readthedocs.io](https://pyuvm.readthedocs.io/) describes a later release. Correction to
-  those pages for this course: in 4.0.1, `raise_objection()` and `drop_objection()` take no
-  argument, and there is no `self.uvm_report`.
-- [cocotb 2.0.1's documentation](https://docs.cocotb.org/en/v2.0.1/), the version in the image.
-  The pages for other versions differ, so check that the address has `v2.0.1` in it.
+  implements and what it leaves out. [pyuvm.readthedocs.io](https://pyuvm.readthedocs.io/) has the
+  same text, but it doesn't say which release it describes, so check anything you read there
+  against the source in the image.
+- [cocotb 2.1.0's documentation](https://docs.cocotb.org/en/v2.1.0/), the version in the image.
+  The pages for other versions differ, so check that the address has `v2.1.0` in it.
 - ChipVerify's [Introduction to Verilator](https://chipverify.com/rtl-synthesis/introduction-to-verilator).
   Correction: it says that Verilator supports only synthesizable Verilog, and it sends you to Icarus
   for testbenches with delays or `fork`. In this course the testbench is Python and the delays are
   cocotb's, so Verilator compiles only the design, which is synthesizable. DD105-A, which writes its
-  testbenches in SystemVerilog, runs delays and `fork` on Verilator 5.050 with Verilator's `--timing`
-  option.
+  testbenches in SystemVerilog, runs delays and `fork` on Verilator 5.054 with Verilator's
+  `--timing` option.
 
 Next: [What a framework buys you](what-a-framework-buys-you.md).

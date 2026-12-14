@@ -46,10 +46,10 @@ so you can repeat a run that failed exactly. `make run SEED=7` runs seed 7 and p
 folder named after the test and the seed, `build/runs/<test>-s7`. `SEED=random` picks a seed for
 you and names the folder after it in the same way. When we ran
 `make run TEST=CountTest SEED=random` (`CountTest` is the example's counter test, described
-below), the run went into `build/runs/CountTest-s367546708`, so you could run that seed again by
+below), the run went into `build/runs/CountTest-s335619535`, so you could run that seed again by
 giving its number to `SEED=`.
 
-cocotb 2.0.1 brings the test's name into the seed in its `regression.py`. It adds a hash of the
+cocotb 2.1.0 brings the test's name into the seed in its `regression.py`. It adds a hash of the
 test's full name to `COCOTB_RANDOM_SEED` and seeds `random` with the sum. The full name is the
 module and the class, `test_seeds.RandomTest` for the test above, so two tests with different
 names start from different seeds even when `COCOTB_RANDOM_SEED` is the same. The example's

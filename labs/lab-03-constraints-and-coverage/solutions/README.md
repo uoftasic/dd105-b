@@ -91,10 +91,13 @@ B07, so their graders wouldn't show the loss.
 
 ## Measured
 
-All in the course image (`asic-edu/gui-rig:2026.08`, which is `hpretl/iic-osic-tools:2026.08`
-with X11 layers added) with 2 CPUs and 3 GB, on Nov 16, 2026. The tests are plain cocotb
-(`BASE_TEST := 0`), so the grader's row for a caught bug says `AssertionError` instead of a count;
-the counts below are from the assert's message in `make run BUG=<bug>`.
+All in `hpretl/iic-osic-tools:2026.11`, the image that the course image `asic-edu/gui-rig:2026.11`
+adds X11 layers to, run headless with `scripts/ci/in-image.sh` with 2 CPUs and 3 GB, on Dec 7, 2026.
+The times are from Nov 16, 2026, in `asic-edu/gui-rig:2026.08`, and two probes weren't run again:
+the level probe in "The tracker against the router's `level0`" and the Lab 02 generator probe in
+"The order of random draws". The tests are plain cocotb (`BASE_TEST := 0`), so the grader's row
+for a caught bug says `AssertionError` instead of a count; the counts below are from the assert's
+message in `make run BUG=<bug>`.
 
 ### Every bug on seed 1
 
@@ -218,16 +221,16 @@ what that means here is three checks, all on the golden router:
   44 and 50 packets for output 0 on seeds 1 to 5, as Lab 02's README records. So the sink's stall
   knob, the read, the tracker, the coverage and the split `Env` take no value from `random`.
 
-cocotb seeds Python's `random` for each test from `COCOTB_RANDOM_SEED` and the test's full name
-(`regression.py` in cocotb 2.0.1 hashes `test_router.router_rand_test` with SHA-1). So the probes
-above had to run under the shipped tests' names: the same body in a test named `ProbeLab02Gen`
-sent different packets.
+cocotb seeds Python's `random` for each test from `COCOTB_RANDOM_SEED` and the test's full name:
+`_schedule_next_test()` in cocotb 2.1.0's `regression.py` adds the SHA-1 hash of
+`test_router.router_rand_test` to the seed. So the probes above had to run under the shipped tests'
+names: the same body in a test named `ProbeLab02Gen` sent different packets.
 
 ### Times
 
 | What | Time |
 |---|---|
-| `make venv`, from nothing | 9.5 to 12.2 s in five runs; 37 MB |
+| `make venv`, from nothing | 9.5 to 12.2 s in five runs; 38 MB |
 | `make build`, after Lab 01's and Lab 02's builds | 2.1 s, 6 of 7 files from the ccache |
 | `make run` after a change to `tb/` | no rebuild: the simulator is the router's alone |
 | `make run`, `router_rand_test`, starter | 3.0 to 3.3 s; 4.1 to 4.2 s for the first run in a new container |

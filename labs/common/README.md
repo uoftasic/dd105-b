@@ -19,7 +19,7 @@ build/rtl/router.f: $(wildcard ../common/rtl/*.sv) ../common/bugs.py ../common/i
 	python3 ../common/inject.py --all --out build/rtl
 ```
 
-It runs in the course image (IIC-OSIC-TOOLS 2026.08: Verilator 5.050, cocotb 2.0.1, pyuvm 4.0.1,
+It runs in the course image (IIC-OSIC-TOOLS 2026.11: Verilator 5.054, cocotb 2.1.0, pyuvm 5.0.0,
 Python 3.12) from a lab folder in your workspace clone under `/foss/designs`, or in a bare container
 with the clone mounted anywhere, with `make`.
 
@@ -40,8 +40,9 @@ use, and installs `requirements.txt` into it: `pyvsc==1.1.0` and `cocotb-coverag
 lives in your workspace, `/foss/designs/.venvs/dd105-b`, when `/foss/designs` is writable, so it
 survives a container restart; otherwise it goes in the top of the clone as `.venv`, which
 `.gitignore` leaves out. In the course image with 2 CPUs and 3 GB, made from nothing, it took 10.3 s
-and 11.6 s in two runs and came to 37 MB. pyvsc also pulls in pyboolector, dv-solve, toposort and
-pyucis, and pyucis an MCP server stack (mcp, starlette, uvicorn, httpx2); none of it is used here.
+and 11.6 s in two runs in the 2026.08 image, and it came to 38 MB on 2026.11. pyvsc also pulls in
+pyboolector, dv-solve, toposort and pyucis, and pyucis an MCP server stack (mcp, starlette, uvicorn,
+sse-starlette and others); none of it is used here.
 
 The simulator's Python doesn't see an activated venv: cocotb starts the interpreter named by
 `PYGPI_PYTHON_BIN`. So `pyuvm.mk` sets it to the venv's `python` for every run whenever the venv
@@ -100,13 +101,14 @@ its design prints one, `BUG_CONFIRM`. Paths are relative to the lab folder.
 
 `pyuvm.mk` builds with cocotb's own Verilator makefile, which adds `--vpi --public-flat-rw` (every
 signal, the bound `u_sva` included, is reachable from Python) and `--timescale 1ns/1ps`. Verilator
-5.050 checks assertions by default (`--no-assert` would turn them off). Then, for each run, it starts the simulator directly in
-the run's own folder, with the environment cocotb's makefiles would give it: `COCOTB_TOPLEVEL`,
-`COCOTB_TEST_MODULES`, `COCOTB_TEST_FILTER`, `COCOTB_RANDOM_SEED`, `COCOTB_RESULTS_FILE`,
-`PYGPI_PYTHON_BIN`, `LIBPYTHON_LOC` and `COCOTB_TRUST_INERTIAL_WRITES=1`. That skips cocotb's
-makefiles, which the course research measured at 1.5 to 2 s a run before the simulator starts.
+5.054 checks assertions by default (`--no-assert` would turn them off). Then, for each run, it
+starts the simulator directly in the run's own folder, with the environment cocotb's makefiles
+would give it: `COCOTB_TOPLEVEL`, `COCOTB_TEST_MODULES`, `COCOTB_TEST_FILTER`,
+`COCOTB_RANDOM_SEED`, `COCOTB_RESULTS_FILE`, `PYGPI_PYTHON_BIN`, `LIBPYTHON_LOC` and
+`COCOTB_TRUST_INERTIAL_WRITES=1`. That skips cocotb's makefiles, which the course research
+measured at 1.5 to 2 s a run before the simulator starts.
 
-Every run also gets `PYTEST_DISABLE_PLUGIN_AUTOLOAD=1`. cocotb 2.0.1 sets up pytest's assertion
+Every run also gets `PYTEST_DISABLE_PLUGIN_AUTOLOAD=1`. cocotb 2.1.0 sets up pytest's assertion
 rewriting before it imports the tests, and pytest then loads every installed pytest plugin; one of
 the image's imports siliconcompiler. The course research measured 8.6 to 9.8 s for one `make` run of
 a short router test with the plugins and 4.7 to 5.7 s without, through cocotb's makefiles. Started
@@ -142,7 +144,7 @@ Measured on `labs/ref` (the router, its bound assertions and tracing), in the co
 | cold (empty ccache) | 8.0 to 8.2 s, in three builds |
 | a source touched, warm ccache | 0.7 s |
 
-The selftest's ALU took 7.3 s cold. The two builds together left 784 KB in the ccache.
+The selftest's ALU took 7.3 s cold. The two builds together left 736 KB in the ccache on 2026.11.
 
 ## The base test
 
@@ -151,9 +153,11 @@ The selftest's ALU took 7.3 s cold. The two builds together left 784 KB in the c
 
 pyuvm reports through Python's `logging`, and its loggers don't propagate, so `self.logger.error()`
 fails nothing: the test passes and `results.xml` says so. `BaseTest` adds one counting handler to
-every component's logger (in `end_of_elaboration_phase`, and again in `start_of_simulation_phase`),
-and in `final_phase` it prints one line and raises `AssertionError` if any component logged an error
-or the bound assertions counted a failure:
+every component's logger (in `end_of_elaboration_phase`, and again in `start_of_simulation_phase`).
+It adds the same handler to the `RegModel` logger, on which pyuvm 5's register layer reports its own
+errors, in the test's constructor, so a register model built in `build_phase` is counted too. In
+`final_phase` it prints one line and raises `AssertionError` if any of these loggers got an error or
+the bound assertions counted a failure:
 
 ```
 DD105-B BaseTest: 0 errors logged, 0 assertion failures (u_sva.n_fail)
@@ -171,7 +175,7 @@ DD105-A's does, and puts each run in one class:
 |---|---|
 | pass | at least one test ran, every test passed, BaseTest's line is in the log, and no assertion failed |
 | caught | a check fired: a test ended with `AssertionError` (an `assert`, or BaseTest's verdict on logged errors and assertions) or `SimTimeoutError`, or Verilator printed a failed assertion |
-| BROKEN | anything else: a failed build, a register model that doesn't build, any other exception (`NameError`, `UVMFatalError`, `UVMConfigItemNotFound`, ...), a `SimFailure` with no failed assertion, a `$fatal`, a timeout, a crash, no `results.xml`, no test or every test skipped, or a test that passed without BaseTest's line |
+| BROKEN | anything else: a failed build, a register model that doesn't build, any other exception (`NameError`, `UVMFatalError`, `UVMConfigItemNotFound`, ...), a `SimFailure` with no failed assertion, a `$fatal`, a timeout, a crash, no `results.xml`, no test in `results.xml` (which is what a `TEST` that names no test gives on cocotb 2.1), every test skipped, or a test that passed without BaseTest's line |
 
 A BROKEN run is never a pass and never a catch. A run that Verilator stopped at its error limit
 after a failed assertion (cocotb reports `SimFailure`) is caught, with a note: the limit is 1 unless
@@ -185,13 +189,16 @@ their labs set `BASE_TEST := 0`.
 
 ## The register model first
 
-pyuvm 4.0.1 raises `AssertionError` for a register model that is wrong (two overlapping fields give
-`AssertionError: ... Fields B overlap with field A`), and an `AssertionError` is how a check says
-the design is wrong. So in a lab that sets `REG_MODEL` (`<file>:<class>`), `check`, `check-all`,
-`hunt` and `verdict` build the model with `regcheck.py`, outside the simulator, before any run, and
-stop with that script's message if it doesn't build. `regcheck.py` also catches a register
-configured at an address that `hex()` wouldn't print that way, such as `"0x00"`: pyuvm keys its map
-by `"0x0"` and looks the register up by `"0x00"`, so its first access raises `KeyError`.
+pyuvm 5.0.0 checks a register model as it builds it, and logs what it finds as an error on its
+`RegModel` logger instead of raising: two overlapping fields give `Field B overlaps field A in
+register R`. `BaseTest` counts that error like any other, so a test with a wrong model would end in
+the same `AssertionError` as a check that fired, and would be graded as a caught bug. To prevent
+that, in a lab that sets `REG_MODEL` (`<file>:<class>`), `check`, `check-all`, `hunt` and `verdict`
+build the model with `regcheck.py`, outside the simulator, before any run, and stop with that
+script's message if it doesn't build. `regcheck.py` also refuses a model that builds but can't be
+used: one that pyuvm warns about as it builds (two registers at one address, say), one with no map
+that holds registers, and one whose block isn't locked. pyuvm's map works out each register's
+address only in `lock_model()`, and until then `get_reg_by_offset()` finds no register.
 
 ## The bug switch
 

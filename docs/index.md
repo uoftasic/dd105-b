@@ -36,7 +36,7 @@ SystemVerilog and the testbench binds into the router.
 |---|---|
 | Track | Digital |
 | Prerequisites | [DD104](https://uoftasic.com/dd104/), and through it [IC101](https://uoftasic.com/ic101/) and DD101 to DD103 |
-| Tools | Verilator 5.050, cocotb 2.0.1, pyuvm 4.0.1, Python 3.12.3 and Surfer 0.7.0, all in the workbench image `hpretl/iic-osic-tools:2026.08`. From Lab 03 on, the labs also use pyvsc 1.1.0 for constrained random and cocotb-coverage 2.0 for functional coverage. Neither is in the image, so in Lab 03 you install both into a Python venv with `make venv`. |
+| Tools | Verilator 5.054, cocotb 2.1.0, pyuvm 5.0.0, Python 3.12.3 and Surfer 0.7.0, all in the workbench image `hpretl/iic-osic-tools:2026.11`. From Lab 03 on, the labs also use pyvsc 1.1.0 for constrained random and cocotb-coverage 2.0 for functional coverage. Neither is in the image, so in Lab 03 you install both into a Python venv with `make venv`. |
 | Machine | The workbench you already have. Every time on these pages was measured with 2 CPUs and 3 GB. The router and its assertions build in about 8 s with an empty compiler cache, and an edit to a Python file rebuilds nothing. One run of a lab's graded test takes about 8 s in Lab 06 and about 12 s in Lab 07. The longest steps are the two regressions in Lab 07, which take about 9 minutes each. |
 | Total time | 21 h 10 min, which is the sum of the row times in the Course path below. The 14 h for the seven labs is the sum of the times that the lab writeups give. The 7 h 10 min for the eighteen guide pages is our estimate, at a minute for every 130 words, plus 2 minutes for each figure and 1 minute for each 10 lines of code or output, with each Read row rounded to the nearest 5 minutes. <!-- READTIME: each Read row is the sum over its pages of (words outside code blocks / 130 + 2 min per figure + 1 min per 10 lines of code or output), rounded to 5 min; counted Nov 17, 2026, as DD105-A's were. Before rounding, rows 1, 3, 5, 7, 9, 11 and 13 came to 61.8, 63.9, 51.5, 93.0, 72.6, 48.2 and 33.1 min. --> |
 
@@ -75,9 +75,9 @@ than for reading from start to finish:
 
 DD105-A has the same router, the same fifteen bugs and the same seven labs in the same order as
 this course, but its testbenches are written in SystemVerilog, with the UVM library, on Verilator
-5.050. You take one of the two courses, not both. In DD105-A's Lab 01, a SystemVerilog UVM
-testbench for SimProc's ALU took 102 s to build, because Verilator compiled the whole UVM library
-along with the ALU and the testbench, and an edit to its scoreboard took 99 s to rebuild. In this
+5.054. You take one of the two courses, not both. In DD105-A's Lab 01, a SystemVerilog UVM
+testbench for SimProc's ALU took 91 s to build, because Verilator compiled the whole UVM library
+along with the ALU and the testbench, and an edit to its scoreboard took 129 s to rebuild. In this
 course's Lab 01, the simulator for the pyuvm testbench of the same ALU builds in 7.3 s with an
 empty compiler cache, because Verilator compiles only the ALU. The testbench is Python, which
 cocotb imports each time the simulator starts, so an edit to its scoreboard rebuilds nothing.

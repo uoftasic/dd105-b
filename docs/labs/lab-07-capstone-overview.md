@@ -65,7 +65,7 @@ assertions, two sequences and the report.
    It ends with:
 
    ```text
-    built /foss/designs/modules/dd105-b/labs/lab-07-capstone/build/sim_build/Vtop in 2.4 s (2.1M in /foss/designs/modules/dd105-b/labs/lab-07-capstone/build/sim_build)
+    built /foss/designs/modules/dd105-b/labs/lab-07-capstone/build/sim_build/Vtop in 2.4 s (2.2M in /foss/designs/modules/dd105-b/labs/lab-07-capstone/build/sim_build)
     ccache:  Hits: 47 / 63 (74.60%)  Misses: 16 / 63 (25.40%)
    ========================================================================
     /foss/designs/modules/dd105-b/labs/lab-07-capstone/build/sim_build/Vtop is up to date.

@@ -31,9 +31,9 @@ PLUSARGS ?=
 FAULTY_RTL := $(BUILD)/faulty-rtl
 
 VERILATOR ?= verilator
-# --trace writes VCD. --trace-fst would be smaller, but Verilator 5.050's FST
-# writer needs lz4.h and the course image has only the lz4 runtime library,
-# so the build fails. vcd2fst (from GTKWave, in the image) converts instead.
+# --trace writes VCD, and vcd2fst (from GTKWave, in the image) converts it.
+# --trace-fst would be smaller, but Verilator's FST writer needs lz4.h, which
+# the 2026.08 image lacked; VCD and vcd2fst work in every image.
 VFLAGS    := --binary --timing --timescale 1ns/1ps -Wall --trace -j 2
 
 GOLDEN_SIM := $(BUILD)/$(TOP)-golden/sim

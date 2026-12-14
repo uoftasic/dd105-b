@@ -136,8 +136,8 @@ In DD105-B a lab folder has a `Makefile` that names its design, its bound assert
 DD105-B keeps DD105-A's lab arc and each lab's own bugs: Lab 01 runs on SimProc's ALU with A01 to A03, Lab 02 owns B05 and B09, Lab 03 B07 and B08, Lab 04 B06 and B13, Lab 05 B10, B11 and B12, Lab 06 B01 to B04 and B14, and Lab 07 B15 and every bug. The bug catalogue's numbering and meaning are DD105-A's. These decisions (Vraj, Nov 16, 2026) shape the labs:
 
 - Constraints use pyvsc 1.1.0 and coverage uses cocotb-coverage 2.0, from the course venv; Lab 07 merges coverage with cocotb-coverage's own `merge_coverage()` (`make cov`), not a course script.
-- Verilator 5.050 throughout. There is no Icarus path.
-- Students write Lab 06's register predictor and its reset and bit-bash sequences, which pyuvm 4.0.1 doesn't have.
+- Verilator 5.054 throughout, from the course image `hpretl/iic-osic-tools:2026.11`. Until Dec 7, 2026 the course used Verilator 5.050 from `hpretl/iic-osic-tools:2026.08`. There is no Icarus path.
+- Students write Lab 06's register predictor and its reset and bit-bash sequences, which pyuvm doesn't have (in pyuvm 5.0.0, `uvm_reg_predictor` can't be made, because its constructor raises, and there are no built-in register sequences).
 - Lab 01 quotes DD105-A's measured SystemVerilog UVM numbers rather than building the SV environment.
 - DD105-B carries its own copy of everything it shares with DD105-A (router, assertions, graders), with no module shared between the courses; `README.md` says where each came from. A change the router needs for DD105-B is made in this copy.
 - The capstone and its rubric are like DD105-A's.

@@ -41,10 +41,10 @@ The files are Python, so swapping them rebuilds nothing.
 
 ## Measured
 
-All in the course image (`asic-edu/gui-rig:2026.08`, which is `hpretl/iic-osic-tools:2026.08`
-with X11 layers added) with 2 CPUs and 3 GB, on Nov 17, 2026, `RouterInjectTest` unless a row says
-otherwise. The grader's counts are the errors that `BaseTest` counted; 50 is a run the scoreboard
-stopped at its 50th error.
+All in `hpretl/iic-osic-tools:2026.11`, the image that the course image `asic-edu/gui-rig:2026.11`
+adds X11 layers to, run headless with `scripts/ci/in-image.sh` with 2 CPUs and 3 GB, on Dec 7, 2026,
+`RouterInjectTest` unless a row says otherwise. The grader's counts are the errors that `BaseTest`
+counted; 50 is a run the scoreboard stopped at its 50th error.
 
 ### Every bug on seed 1
 
@@ -156,7 +156,7 @@ because `constraint_mode(0)` through a `router_pkt` handle left the subclass's `
 
 A probe copy replaced the `pre_randomize()` draw with a random `to_disabled` and
 `vsc.dist(self.to_disabled, [vsc.weight(0, 3), vsc.weight(1, 1)])`. `make check-all` gave
-`2 of 2 caught.` on seeds 1 to 5, and the golden runs counted 187 to 211 NOROUTE drops in 804 to
+`2 of 2 caught.` on seeds 1 to 5, and the golden runs counted 180 to 207 NOROUTE drops in 804 to
 806 packets, against 218 in 804 for the solution on seed 1. Its golden runs took 5.6 to 5.8 s,
 against 5.1 to 5.2 s for the solution's. The page says a `dist` works too and uses the
 `pre_randomize()` version.
@@ -241,8 +241,10 @@ the spec left a choice:
   names (`write_reg`, `read_reg`, `write_routes`, `enable`, `new_packet`, `send_random`, `send`,
   `cycles`, `drain`, `check_drops`, `clear_drops`, `close_holes`). It reads `+OVERRIDE` in
   `build_phase`, before it makes the environment, and waits for the body, the watchdog and the
-  scoreboard's `stop` event, calling `result()` on whichever finished (`labs/ref` README, cocotb
-  2.0.1).
+  scoreboard's `stop` event, calling `result()` on whichever finished (`labs/ref` README). cocotb
+  2.1.0 counts a task's exception as handled when another task waits on its `complete`
+  (`_task_done_callback` in `_test_manager.py`), so without that call an exception in the body
+  would end the body and the test would pass.
 
 ## Lab 05's files
 

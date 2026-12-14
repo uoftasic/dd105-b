@@ -36,7 +36,7 @@ from cocotb_coverage.coverage import CoverCross, CoverPoint, coverage_db
 from pyuvm import ConfigDB, uvm_analysis_port, uvm_component, uvm_env, uvm_subscriber
 
 from router_agents import ApbAgent, OutAgent, ResetState, SrcAgent, SysAgent
-from router_ral import ApbRegAdapter, RouterRegPredictor, RouterRegs, good_addr
+from router_ral import ApbRegAdapter, RouterRegPredictor, RouterRegs, good_addr, reset_mirror
 
 # Register addresses (router-spec.md, Register map).
 STATUS, INT_EN, DROP_CNT, ROUTE0 = 0x08, 0x0C, 0x10, 0x20
@@ -382,7 +382,7 @@ class RouterScoreboard(uvm_component):
         self.route_port = [0, 0, 0, 0]
         self.noroute_cnt = 0
         self.full_cnt = 0
-        self.regs.map.reset("HARD")
+        reset_mirror(self.regs)
 
     def write_sys(self, s):
         """rst_n and irq in cycle s.cycle, from the sys monitor. In a reset
@@ -576,7 +576,7 @@ class RouterEnv(uvm_env):
         # has the sys monitor and the reset driver.
         self.sys = SysAgent.create("sys", self)
         self.regs = RouterRegs("regs")
-        self.regs.map.reset("HARD")
+        self.regs.reset("HARD")
         self.adapter = ApbRegAdapter("adapter")
         self.predictor = RouterRegPredictor.create("predictor", self)
 
@@ -592,8 +592,7 @@ class RouterEnv(uvm_env):
         # which sends each register operation through the adapter to the APB
         # agent's sequencer.
         self.sys.mon.ap.connect(self.sb.sys_imp.analysis_export)
-        self.regs.map.set_sequencer(self.apb.sqr)
-        self.regs.map.set_adapter(self.adapter)
+        self.regs.map.set_sequencer(self.apb.sqr, self.adapter)
         # Lab 06, Part 3: the predictor keeps the mirror in step with every
         # transfer on the bus, whoever started it, and checks every read
         # against it.

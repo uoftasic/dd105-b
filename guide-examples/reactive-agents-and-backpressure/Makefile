@@ -7,6 +7,7 @@
 #   make run PLUSARGS="+MODE=beat +MAX_DELAY=12"
 #   make run PLUSARGS="+MODE=beat +MAX_DELAY=12 +ITEM=vsc"      pyvsc's solver
 #   make run PLUSARGS="+MODE=beat +NOSEQ"                       no sequence on the sink
+#   make run PLUSARGS="+MODE=beat +MAX_DELAY=12 +TRY"           try_next_item() in the driver
 #
 # guide-examples/README.md lists the runs the page quotes.
 

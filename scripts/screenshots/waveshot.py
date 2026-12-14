@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Screenshot a waveform in Surfer or GTKWave, headless, at a fixed window size.
 
-This runs inside the screenshot rig image (asic-edu/shot-rig:2026.08): the course image
+This runs inside the screenshot rig image (asic-edu/shot-rig:2026.11): the course image
 plus Xvfb, xdotool, xwd and ImageMagick. From the host, run it through shoot.sh in this
 folder. README.md has the commands and what every argument means.
 
@@ -46,8 +46,9 @@ from PIL import Image
 # Defaults chosen to match the screenshots the other courses already publish.
 # dd104/docs/assets/img/surfer-counter.png is 1400 px wide and keeps 25 px under the last trace;
 # dd104/docs/assets/img/gtkwave-counter.png keeps 11 px under the last row. That one is 1032 px
-# wide, but the GTKWave in the 2026.08 image will not go narrower than about 1374 px (its
-# toolbar is wider), so GTKWave uses Surfer's 1400 too.
+# wide, but the GTKWave in the 2026.08 image would not go narrower than about 1374 px (its
+# toolbar was wider), so GTKWave uses Surfer's 1400 too. The 2026.11 image's GTKWave takes
+# 1032 px; the default stays 1400 so the figures already made keep their width.
 SURFER_WIDTH = 1400
 GTKWAVE_WIDTH = 1400
 WINDOW_HEIGHT = 900

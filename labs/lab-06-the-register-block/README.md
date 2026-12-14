@@ -26,8 +26,9 @@ make clean                          # remove build/ (the ccache and the venv sta
 Every file you edit in this lab is Python, so nothing you do rebuilds the simulator.
 `tb/router_ral.py` imports nothing from the course venv, so `make regcheck` and `make predict`
 run with the image's own Python. `make check` and `make check-all` build the model the same way
-before any run, and stop with `make regcheck`'s message if it doesn't build: pyuvm reports a wrong
-model with `AssertionError`, which a run would count as a check that fired.
+before any run, and stop with `make regcheck`'s message if it doesn't build: pyuvm logs an error
+for a wrong model on its `RegModel` logger, and in a run `BaseTest` would count that error as a
+check that fired.
 
 `RouterLab06Test` runs `RouterLab06Vseq` alone. Until you write that sequence's steps it reads
 nothing and sends nothing, so the test fails on the golden router ("nothing was checked"), and so

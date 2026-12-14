@@ -1,16 +1,18 @@
-     -.--ns INFO     gpi                                ..mbed/gpi_embed.cpp:93   in _embed_init_python              Using Python 3.12.4 interpreter at .venv/bin/python
-     -.--ns INFO     gpi                                ../gpi/GpiCommon.cpp:79   in gpi_print_registered_impl       VPI registered
-     0.00ns INFO     cocotb                             Running on Verilator version 5.050 2026-07-01
-     0.00ns INFO     cocotb                             Seeding Python random module with supplied seed 1
-     0.00ns INFO     cocotb                             Initialized cocotb v2.0.1 from /usr/local/lib/python3.12/dist-packages/cocotb
+     -.--ns INFO     gpi                                ../gpi/GpiCommon.cpp:242  in gpi_load_users                  Loaded entry library: '/usr/lib/x86_64-linux-gnu/libpython3.12.so.1.0'
+     -.--ns INFO     gpi                                ../gpi/GpiCommon.cpp:233  in gpi_load_users                  Running entry func 'initialize' from loaded library '/usr/local/lib/python3.12/dist-packages/cocotb/simulator.cpython-312-x86_64-linux-gnu.so'
+     -.--ns INFO     pygpi                              ..ib/pygpi/embed.cpp:114  in initialize                      Using Python 3.12.12 interpreter at .venv/bin/python
+     -.--ns INFO     gpi                                ../gpi/GpiCommon.cpp:74   in gpi_print_registered_impl       GPI: VPI support registered
+     0.00ns INFO     cocotb.initialize                  Seeding Python random module with 1
+     0.00ns INFO     cocotb.initialize                  Initialized cocotb v2.1.0 from /usr/local/lib/python3.12/dist-packages/cocotb
+     0.00ns INFO     cocotb.initialize                  Running on Verilator version 5.054 2026-11-01
 Traceback (most recent call last):
   File "/usr/local/lib/python3.12/dist-packages/pygpi/entry.py", line 42, in load_entry
-    entry_func(argv)
-  File "/usr/local/lib/python3.12/dist-packages/cocotb/_init.py", line 102, in run_regression
+    entry_func()
+  File "/usr/local/lib/python3.12/dist-packages/cocotb/regression.py", line 1190, in _run_regression
     _setup_regression_manager()
-  File "/usr/local/lib/python3.12/dist-packages/cocotb/_init.py", line 283, in _setup_regression_manager
-    cocotb._regression_manager.discover_tests(*modules)
-  File "/usr/local/lib/python3.12/dist-packages/cocotb/regression.py", line 186, in discover_tests
+  File "/usr/local/lib/python3.12/dist-packages/cocotb/regression.py", line 1156, in _setup_regression_manager
+    _manager_inst.discover_tests(*modules)
+  File "/usr/local/lib/python3.12/dist-packages/cocotb/regression.py", line 255, in discover_tests
     mod = import_module(module_name)
           ^^^^^^^^^^^^^^^^^^^^^^^^^^
   File "/usr/lib/python3.12/importlib/__init__.py", line 90, in import_module
@@ -20,18 +22,10 @@ Traceback (most recent call last):
   File "<frozen importlib._bootstrap>", line 1360, in _find_and_load
   File "<frozen importlib._bootstrap>", line 1331, in _find_and_load_unlocked
   File "<frozen importlib._bootstrap>", line 935, in _load_unlocked
-  File "/usr/local/lib/python3.12/dist-packages/_pytest/assertion/rewrite.py", line 188, in exec_module
+  File "/usr/local/lib/python3.12/dist-packages/_pytest/assertion/rewrite.py", line 185, in exec_module
     exec(co, module.__dict__)
   File "labs/common/selftest/alu/tb/test_broken.py", line 2, in <module>
     import no_such_module  # noqa: F401
     ^^^^^^^^^^^^^^^^^^^^^
 ModuleNotFoundError: No module named 'no_such_module'
-Traceback (most recent call last):
-  File "/usr/local/lib/python3.12/dist-packages/cocotb/_init.py", line 117, in _sim_event
-    cocotb._regression_manager._fail_simulation(msg)
-  File "/usr/local/lib/python3.12/dist-packages/cocotb/regression.py", line 899, in _fail_simulation
-    self._running_test.abort(self._sim_failure)
-    ^^^^^^^^^^^^^^^^^^
-AttributeError: 'RegressionManager' object has no attribute '_running_test'
-     0.00ns ERROR    gpi                                Passing event to upper layer failed
-- :0: Verilog $finish
+- (null):0: Verilog $finish

@@ -13,14 +13,15 @@ trace. A rerun with the same inputs writes the same bytes. Use it for the wavefo
 
 ## Requirements
 
-Docker, and the screenshot image `asic-edu/shot-rig:2026.08` on the machine. That image is the
-course workbench image `hpretl/iic-osic-tools:2026.08` with the tools for headless screenshots
-added, so Surfer 0.7.0, GTKWave v4.0.0-prealpha (132a086) and their fonts are the ones students
-run. It is a local image; no Dockerfile for it is committed anywhere. Its build history
-(`docker history --no-trunc asic-edu/shot-rig:2026.08`) comes to this, if you need to rebuild it:
+Docker, and the screenshot image `asic-edu/shot-rig:2026.11` on the machine. That image is the
+course workbench image `hpretl/iic-osic-tools:2026.11` with the tools for headless screenshots
+added, so Surfer 0.7.0, GTKWave v4.0.0-prealpha (e40ba79) and their fonts are the ones students
+run. It is a local image; no Dockerfile for it is committed anywhere. We built it from this
+Dockerfile, which is the one in the build history of the earlier `asic-edu/shot-rig:2026.08` with
+`FROM` changed to the 2026.11 tag:
 
 ```dockerfile
-FROM hpretl/iic-osic-tools:2026.08
+FROM hpretl/iic-osic-tools:2026.11
 USER root
 RUN apt-get update && apt-get install -y --no-install-recommends \
       xvfb x11-apps x11-utils xdotool wmctrl imagemagick \
@@ -32,8 +33,8 @@ RUN if [ -f /etc/ImageMagick-6/policy.xml ]; then \
 USER 1000
 ```
 
-`asic-edu/gui-rig:2026.08` is built on top of it (it adds `fluxbox`, `xterm` and
-`x11-xserver-utils`), so it works too: `SHOT_IMAGE=asic-edu/gui-rig:2026.08`.
+`asic-edu/gui-rig:2026.11` has the same layers with `fluxbox`, `xterm` and `x11-xserver-utils`
+added on top, so it works too: `SHOT_IMAGE=asic-edu/gui-rig:2026.11`.
 
 ## Commands
 
@@ -107,7 +108,7 @@ the zoom (see step 4 below).
 
 | Variable | Default | Meaning |
 |----------|---------|---------|
-| `SHOT_IMAGE` | `asic-edu/shot-rig:2026.08` | The image to run in. |
+| `SHOT_IMAGE` | `asic-edu/shot-rig:2026.11` | The image to run in. |
 | `SHOT_LOCK` | unset | A lock file. When it is set, `shoot.sh` holds it with `flock` while the container runs. Point it at the same file as your other container jobs on a shared machine and they take turns. |
 
 The container gets 2 CPUs, 3 GB of memory and no network, and runs with your user and group
@@ -152,9 +153,12 @@ alone, with no title bar or border, starting at its menu bar; the viewer's defau
 (dark for Surfer, light for GTKWave); the side panels showing; 1400 px wide; and 25 px (Surfer)
 or 11 px (GTKWave) kept below the last trace.
 
-The DD104 GTKWave figure is 1032 px wide, but the GTKWave in the 2026.08 image won't open a
-window narrower than 1374 px, so GTKWave uses 1400 px like Surfer. If you ask for less than
-1374, the run warns and the PNG comes out 1374 px wide.
+The DD104 GTKWave figure is 1032 px wide, but the GTKWave in the 2026.08 image (132a086)
+wouldn't open a window narrower than 1374 px, so GTKWave uses 1400 px like Surfer. The GTKWave in
+the 2026.11 image (e40ba79) opens at 1032 px: with `--width 1032` it wrote a 1032 px PNG, where
+the 2026.08 one warned and wrote 1374 px. The default is still 1400, so the figures already made
+keep their width. If GTKWave won't open a window as narrow as you ask, the run warns and the PNG
+comes out at the width the window took.
 
 ## What waveshot.py does
 
@@ -190,13 +194,16 @@ The same image, waveform and arguments give the same PNG, byte for byte, so `sha
 `cmp` tells you whether a rerun changed a figure. A different Surfer or GTKWave version, image
 tag or window size changes the picture.
 
-This was checked on a 40-transaction run of the ALU testbench: five runs of the first Surfer
-example all printed `sha256 b4b6240c92da24c1`, and so did a run on a VCD copy of the same
-waveform. Two runs of the GTKWave example both printed `sha256 998d3bb9cbc073f4`.
+This was checked on a 40-transaction run of the ALU testbench: five runs of the first Surfer example
+all printed `sha256 b4b6240c92da24c1`, and so did a run on a VCD copy of the same waveform. Two runs
+of the GTKWave example both printed `sha256 998d3bb9cbc073f4`. Those runs were in the 2026.08 image.
+In the 2026.11 image, a small VCD gave the same Surfer PNG as in 2026.08, byte for byte. Its
+GTKWave PNG differed from 2026.08's; the two images have different GTKWave builds.
 
 ## FST tracing with Verilator in the 2026.08 image
 
-Verilator 5.050 in `hpretl/iic-osic-tools:2026.08` can't build a model with `--trace-fst`. Its
+The 2026.11 image has `lz4.h`, so this section applies only to the 2026.08 image. Verilator 5.050
+in `hpretl/iic-osic-tools:2026.08` can't build a model with `--trace-fst`. Its
 FST writer includes `<lz4.h>` and links with `-llz4`, and the image has the LZ4 runtime
 library (`liblz4.so.1`) but not the `liblz4-dev` package with the header. The C++ build stops
 with `fatal error: lz4.h: No such file or directory`.

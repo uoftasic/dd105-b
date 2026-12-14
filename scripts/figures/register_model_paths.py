@@ -6,9 +6,9 @@ writes docs/assets/img/register-model-paths.svg, the testbench of
 guide-examples/register-models-in-pyuvm. A write() or read() on the model goes through the map
 and the adapter's reg2bus() to the bus agent's sequencer and driver, and bus2reg() turns the
 finished item back into the operation's status and data. A raw sequence goes straight to the
-sequencer. pyuvm's auto-predict is off and its uvm_reg_predictor class is empty, so the only
-thing that moves the mirror is a predictor you write: a subscriber on the monitor that calls
-predict() for every transfer, whoever started it.
+sequencer. pyuvm's auto-predict sees only the model's own operations, and its uvm_reg_predictor
+can't be made, so what keeps the mirror in step with every transfer is a predictor you write: a
+subscriber on the monitor that calls predict() for every transfer, whoever started it.
 """
 import schemdraw.elements as elm
 import schemdraw.flow as flow
